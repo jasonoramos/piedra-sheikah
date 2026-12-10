@@ -21,10 +21,15 @@ function cerrarPanel() {
 function prepararPanel() {
   listo = true;
   $("btn-cerrar-panel").onclick = cerrarPanel;
-  $("btn-revisar").onclick = () => {
-    if (navigator.onLine && registroSW) registroSW.update().catch(() => {});
+  $("btn-revisar").onclick = async () => {
+    if (navigator.onLine && registroSW) {
+      pintar("p-nueva", "Buscando…");
+      try { await registroSW.update(); } catch {}
+    }
     revisar();
   };
+  // Si el panel está abierto, se repinta cuando una actualización empieza o termina de bajar.
+  document.addEventListener("actualizacion", () => { if (!$("panel").hidden) revisar(); });
   $("btn-fijar").onclick = async () => {
     const fijo = await pedirAlmacenamientoFijo();
     if (!fijo) alert("Chrome todavía no lo concede. Suele concederlo cuando la app está instalada en la pantalla principal y se ha usado un poco. La app funciona igual sin él.");
@@ -106,7 +111,11 @@ async function revisar() {
     ? "App instalada ✓" : "Pestaña de Chrome (instálala desde el menú ⋮)",
     matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches);
 
-  $("p-actualizar").hidden = !(registroSW && registroSW.waiting);
+  const esperando = registroSW && registroSW.waiting;
+  $("p-actualizar").hidden = !esperando;
+  if (esperando) pintar("p-nueva", "Lista para usar ↓", true);
+  else if (registroSW && registroSW.installing) pintar("p-nueva", "Descargando versión nueva… (deja la app abierta con internet)");
+  else pintar("p-nueva", navigator.onLine ? "No se encontró (toca Revisar de nuevo)" : "No se puede revisar sin internet");
 
   const e = estado.leer();
   pintar("p-region", REGIONES[e.region] || e.region);

@@ -171,7 +171,16 @@ export async function pedirAlmacenamientoFijo() {
 async function registrarSW() {
   if (!("serviceWorker" in navigator)) return;
   try {
-    registroSW = await navigator.serviceWorker.register("sw.js");
+    // updateViaCache "none": al buscar versión nueva, sw.js y version.js se piden siempre frescos
+    // (si no, GitHub Pages deja que el celular use una copia de hasta 10 minutos).
+    registroSW = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+    // Avisa (al panel) cada vez que cambia el estado de una actualización.
+    const avisar = () => document.dispatchEvent(new Event("actualizacion"));
+    registroSW.addEventListener("updatefound", () => {
+      avisar();
+      const sw = registroSW.installing;
+      if (sw) sw.addEventListener("statechange", avisar);
+    });
     // Si hay internet, revisa si hay versión nueva al abrir.
     if (navigator.onLine) registroSW.update().catch(() => {});
   } catch (e) {
