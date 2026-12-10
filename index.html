@@ -47,6 +47,24 @@
     <button id="btn-continuar" class="boton" hidden>Continuar</button>
   </section>
 
+  <!-- 4. Escáner de QR -->
+  <section id="pantalla-escaner" class="pantalla" hidden>
+    <video id="video-escaner" playsinline muted></video>
+    <div class="visor"><span></span></div>
+    <nav class="herramientas">
+      <button id="btn-escaner-volver" class="herramienta"><span class="icono">←</span>Volver</button>
+      <button id="btn-luz" class="herramienta" hidden><span class="icono">☀</span>Luz</button>
+      <button id="btn-escaner-runas" class="herramienta"><span class="icono">◬</span>Runas</button>
+    </nav>
+  </section>
+
+  <!-- 5. Teclado de runas -->
+  <section id="pantalla-teclado" class="pantalla" hidden>
+    <div id="linea-runas" class="linea-runas"></div>
+    <div id="rejilla-runas" class="rejilla-runas"></div>
+    <button id="btn-teclado-volver" class="boton secundario">Volver</button>
+  </section>
+
   <!-- Aviso breve -->
   <div id="aviso" class="aviso" hidden></div>
 
@@ -90,6 +108,8 @@
       <dl class="datos">
         <dt>Región</dt><dd id="p-region">—</dd>
         <dt>Desbloqueado</dt><dd id="p-desbloqueado">—</dd>
+        <dt>Códigos usados</dt><dd id="p-usados">—</dd>
+        <dt>Lector de QR</dt><dd id="p-lector">—</dd>
       </dl>
       <button class="boton peligro" id="btn-reiniciar">Reiniciar el juego</button>
       <p><a href="?modo=surface" class="enlace">Abrir modo Surface</a></p>

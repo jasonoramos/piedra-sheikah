@@ -7,6 +7,7 @@ function inicial() {
     region: "establo",
     desbloqueado: [],      // "sensor", "ganon"
     ultimoEvento: null,    // para el botón Repetir
+    usados: [],            // eventos ya disparados: si se repiten, solo suena su audio
     heroes: [],            // nombres (etapa 4)
     lideres: {},           // región → nombre (etapa 4)
   };

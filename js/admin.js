@@ -3,6 +3,7 @@ import { EVENTOS, REGIONES, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
 import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo } from "./app.js";
+import { motorQR } from "./escaner.js";
 
 const $ = (id) => document.getElementById(id);
 let listo = false;
@@ -120,6 +121,9 @@ async function revisar() {
   const e = estado.leer();
   pintar("p-region", REGIONES[e.region] || e.region);
   pintar("p-desbloqueado", e.desbloqueado.length ? e.desbloqueado.join(", ") : "nada");
+  pintar("p-usados", e.usados.length ? e.usados.join(", ") : "ninguno");
+  const motor = await motorQR();
+  pintar("p-lector", motor === "BarcodeDetector" ? "Chrome (BarcodeDetector) ✓" : "jsQR (respaldo)");
 }
 
 function preguntarSW() {

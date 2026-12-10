@@ -1,17 +1,23 @@
 // Piedra Sheikah: pantallas y flujo principal.
-import { EVENTOS, REGIONES } from "./eventos.js";
+import { EVENTOS, REGIONES, eventoDeQR } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener, siBloqueado } from "./audio.js";
 import { abrirPanel } from "./admin.js";
+import { abrirEscaner, cerrarEscaner, alternarLuz } from "./escaner.js";
+import { prepararTeclado, limpiarTeclado } from "./teclado.js";
 
 const $ = (id) => document.getElementById(id);
-const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio"];
+const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado"];
 
 export const VERSION = self.APP_VERSION;
 export let registroSW = null;
 
 // ---------- Pantallas ----------
+let actual = null;
 export function mostrar(id) {
+  if (actual === "pantalla-escaner" && id !== actual) { cerrarEscaner(); $("aviso").hidden = true; }
+  if (actual === "pantalla-teclado" && id !== actual) limpiarTeclado();
+  actual = id;
   for (const p of PANTALLAS) $(p).hidden = p !== id;
   if (id === "pantalla-inicio") pintarInicio();
 }
@@ -42,8 +48,11 @@ export async function ejecutarEvento(id, { repetir = false } = {}) {
   if (!ev) return;
   const turno = ++eventoEnCurso;
 
+  // Un QR o código ya usado solo repite su audio: no cambia de región ni vuelve a elegir líder.
+  if (estado.leer().usados.includes(id)) repetir = true;
+
   if (!repetir) {
-    const cambios = { ultimoEvento: id };
+    const cambios = { ultimoEvento: id, usados: [...estado.leer().usados, id] };
     if (ev.region) cambios.region = ev.region;
     estado.cambiar(cambios);
     if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
@@ -75,6 +84,46 @@ export async function ejecutarEvento(id, { repetir = false } = {}) {
   // Etapa 4: aquí se elige al líder cuando ev.region y no es repetición.
 }
 
+// ---------- Escáner y runas ----------
+async function iniciarEscaneo() {
+  detener();
+  mostrar("pantalla-escaner");
+  try {
+    await abrirEscaner(alLeerQR);
+  } catch (e) {
+    if (actual !== "pantalla-escaner") return; // ya salieron
+    mostrar("pantalla-inicio");
+    aviso(e.name === "NotAllowedError"
+      ? "La Piedra no tiene permiso de usar la cámara. Usen las runas del letrero."
+      : "No se pudo abrir la cámara. Usen las runas del letrero.", 5000);
+  }
+}
+
+let ultimoAjeno = 0;
+function alLeerQR(texto) {
+  const id = eventoDeQR(texto);
+  if (!id) {
+    // Un QR que no es de la Piedra: se avisa (sin repetir el aviso a cada cuadro) y se sigue buscando.
+    if (Date.now() - ultimoAjeno > 4000) aviso("Ese símbolo no es de la Piedra Sheikah.");
+    ultimoAjeno = Date.now();
+    return false;
+  }
+  try { navigator.vibrate && navigator.vibrate(80); } catch {}
+  ejecutarEvento(id);
+  return true;
+}
+
+function abrirRunas() {
+  detener();
+  limpiarTeclado();
+  mostrar("pantalla-teclado");
+}
+
+// Si la app se va al fondo con la cámara abierta, se apaga la cámara.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && actual === "pantalla-escaner") mostrar("pantalla-inicio");
+});
+
 // ---------- Arranque ----------
 function arrancarPiedra() {
   siBloqueado((reintentar) => {
@@ -93,8 +142,14 @@ function arrancarPiedra() {
     const id = estado.leer().ultimoEvento;
     if (id) ejecutarEvento(id, { repetir: true });
   });
-  $("btn-escanear").addEventListener("click", () => aviso("El escáner llega en la etapa 2."));
-  $("btn-runas").addEventListener("click", () => aviso("El teclado de runas llega en la etapa 2."));
+  $("btn-escanear").addEventListener("click", iniciarEscaneo);
+  $("btn-escaner-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
+  $("btn-escaner-runas").addEventListener("click", abrirRunas);
+  $("btn-luz").addEventListener("click", alternarLuz);
+
+  prepararTeclado((id) => ejecutarEvento(id));
+  $("btn-runas").addEventListener("click", abrirRunas);
+  $("btn-teclado-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
   $("btn-camara").addEventListener("click", () => aviso("La Cámara Sheikah llega en la etapa 4."));
   $("btn-sensor").addEventListener("click", () => aviso("El Sensor llega en la etapa 3."));
 
