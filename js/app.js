@@ -84,7 +84,6 @@ function arrancarPiedra() {
 
   $("btn-despertar").addEventListener("click", () => {
     estado.cambiar({ despierta: true });
-    pedirAlmacenamientoFijo();
     mantenerPantallaEncendida();
     ejecutarEvento("DESPERTAR");
   });
@@ -142,8 +141,16 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && estado.leer().despierta) mantenerPantallaEncendida();
 });
 
-async function pedirAlmacenamientoFijo() {
-  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+// Pide que Android no borre la caché si falta espacio. Chrome decide solo, sin preguntar:
+// suele concederlo a la app instalada. Se pide en cada arranque; regresa true si quedó fijo.
+export async function pedirAlmacenamientoFijo() {
+  try {
+    if (!navigator.storage || !navigator.storage.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
 }
 
 async function registrarSW() {
@@ -159,4 +166,5 @@ async function registrarSW() {
 
 const modoSurface = new URLSearchParams(location.search).get("modo") === "surface";
 registrarSW();
+pedirAlmacenamientoFijo();
 if (modoSurface) arrancarSurface(); else arrancarPiedra();

@@ -2,7 +2,7 @@
 import { EVENTOS, REGIONES, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
-import { VERSION, registroSW, ejecutarEvento } from "./app.js";
+import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo } from "./app.js";
 
 const $ = (id) => document.getElementById(id);
 let listo = false;
@@ -23,6 +23,11 @@ function prepararPanel() {
   $("btn-cerrar-panel").onclick = cerrarPanel;
   $("btn-revisar").onclick = () => {
     if (navigator.onLine && registroSW) registroSW.update().catch(() => {});
+    revisar();
+  };
+  $("btn-fijar").onclick = async () => {
+    const fijo = await pedirAlmacenamientoFijo();
+    if (!fijo) alert("Chrome todavía no lo concede. Suele concederlo cuando la app está instalada en la pantalla principal y se ha usado un poco. La app funciona igual sin él.");
     revisar();
   };
   $("btn-actualizar").onclick = () => {
@@ -95,7 +100,11 @@ async function revisar() {
   try {
     const fijo = navigator.storage && navigator.storage.persisted && (await navigator.storage.persisted());
     pintar("p-persistente", fijo ? "Sí ✓" : "No (Android podría borrar la caché si falta espacio)", !!fijo);
+    $("btn-fijar").hidden = !!fijo;
   } catch { pintar("p-persistente", "—"); }
+  pintar("p-modo", matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches
+    ? "App instalada ✓" : "Pestaña de Chrome (instálala desde el menú ⋮)",
+    matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches);
 
   $("p-actualizar").hidden = !(registroSW && registroSW.waiting);
 
