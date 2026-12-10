@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b1622">
+  <title>Piedra Sheikah</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icono-192.png">
+  <link rel="stylesheet" href="css/estilo.css">
+  <script src="js/version.js"></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+  <!-- 1. Piedra dormida -->
+  <section id="pantalla-dormida" class="pantalla">
+    <button id="btn-despertar" class="piedra-dormida" aria-label="Despertar la Piedra Sheikah">
+      <span class="ojo"><span class="pupila"></span></span>
+    </button>
+    <p class="leyenda">Toca para despertar</p>
+  </section>
+
+  <!-- 2. Inicio -->
+  <section id="pantalla-inicio" class="pantalla" hidden>
+    <header class="cabecera">
+      <div class="region" id="txt-region">Establo</div>
+      <div class="lider" id="txt-lider"></div>
+    </header>
+    <button id="btn-escanear" class="escanear" aria-label="Escanear">
+      <span class="anillo"></span>
+      <span class="etiqueta">Escanear</span>
+    </button>
+    <nav class="herramientas">
+      <button id="btn-runas" class="herramienta"><span class="icono">◬</span>Runas</button>
+      <button id="btn-camara" class="herramienta"><span class="icono">◉</span>Cámara</button>
+      <button id="btn-sensor" class="herramienta" hidden><span class="icono">◎</span>Sensor</button>
+      <button id="btn-repetir" class="herramienta"><span class="icono">↻</span>Repetir</button>
+    </nav>
+  </section>
+
+  <!-- 3. Un personaje habla -->
+  <section id="pantalla-audio" class="pantalla" hidden>
+    <div class="personaje" id="txt-personaje"></div>
+    <div class="ondas" id="ondas"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="recordar" id="txt-recordar" hidden></div>
+    <button id="btn-continuar" class="boton" hidden>Continuar</button>
+  </section>
+
+  <!-- Aviso breve -->
+  <div id="aviso" class="aviso" hidden></div>
+
+  <!-- Si Android bloquea el audio: hay que tocar para escuchar -->
+  <div id="tocar-audio" class="velo" hidden>
+    <button class="boton" id="btn-tocar-audio">Toca para escuchar</button>
+  </div>
+
+  <!-- Zona secreta del panel de adultos: mantener presionada la esquina superior derecha 3 s -->
+  <div id="zona-secreta" aria-hidden="true"></div>
+
+  <!-- Panel de adultos -->
+  <section id="panel" class="panel" hidden>
+    <div class="panel-contenido">
+      <h2>Panel de adultos</h2>
+
+      <h3>Versión y modo avión</h3>
+      <dl class="datos">
+        <dt>App que corre</dt><dd id="p-version-app">—</dd>
+        <dt>Versión guardada</dt><dd id="p-version-cache">—</dd>
+        <dt>Archivos guardados</dt><dd id="p-archivos">—</dd>
+        <dt>Almacenamiento fijo</dt><dd id="p-persistente">—</dd>
+        <dt>Internet</dt><dd id="p-red">—</dd>
+      </dl>
+      <div id="p-actualizar" hidden>
+        <p>Hay una versión nueva descargada.</p>
+        <button class="boton" id="btn-actualizar">Usar la versión nueva</button>
+      </div>
+      <button class="boton secundario" id="btn-revisar">Revisar de nuevo</button>
+
+      <h3>Probar audios</h3>
+      <div id="p-audios" class="lista"></div>
+
+      <h3>Disparar eventos</h3>
+      <div id="p-eventos" class="lista"></div>
+
+      <h3>Juego</h3>
+      <dl class="datos">
+        <dt>Región</dt><dd id="p-region">—</dd>
+        <dt>Desbloqueado</dt><dd id="p-desbloqueado">—</dd>
+      </dl>
+      <button class="boton peligro" id="btn-reiniciar">Reiniciar el juego</button>
+      <p><a href="?modo=surface" class="enlace">Abrir modo Surface</a></p>
+
+      <button class="boton" id="btn-cerrar-panel">Cerrar</button>
+    </div>
+  </section>
+
+</body>
+</html>

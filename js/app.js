@@ -1,0 +1,162 @@
+// Piedra Sheikah: pantallas y flujo principal.
+import { EVENTOS, REGIONES } from "./eventos.js";
+import * as estado from "./estado.js";
+import { reproducir, detener, siBloqueado } from "./audio.js";
+import { abrirPanel } from "./admin.js";
+
+const $ = (id) => document.getElementById(id);
+const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio"];
+
+export const VERSION = self.APP_VERSION;
+export let registroSW = null;
+
+// ---------- Pantallas ----------
+export function mostrar(id) {
+  for (const p of PANTALLAS) $(p).hidden = p !== id;
+  if (id === "pantalla-inicio") pintarInicio();
+}
+
+function pintarInicio() {
+  const e = estado.leer();
+  $("txt-region").textContent = REGIONES[e.region] || "";
+  const lider = e.lideres[e.region];
+  $("txt-lider").textContent = lider ? "Líder: " + lider : "";
+  $("btn-sensor").hidden = !e.desbloqueado.includes("sensor");
+  $("btn-repetir").hidden = !e.ultimoEvento;
+}
+
+let avisoTimer = null;
+export function aviso(texto, ms = 2600) {
+  const a = $("aviso");
+  a.textContent = texto;
+  a.hidden = false;
+  clearTimeout(avisoTimer);
+  avisoTimer = setTimeout(() => { a.hidden = true; }, ms);
+}
+
+// ---------- Eventos (QR, runas, botones) ----------
+let eventoEnCurso = 0;
+
+export async function ejecutarEvento(id, { repetir = false } = {}) {
+  const ev = EVENTOS[id];
+  if (!ev) return;
+  const turno = ++eventoEnCurso;
+
+  if (!repetir) {
+    const cambios = { ultimoEvento: id };
+    if (ev.region) cambios.region = ev.region;
+    estado.cambiar(cambios);
+    if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
+  }
+
+  $("txt-personaje").textContent = ev.personaje || "";
+  $("txt-recordar").textContent = ev.recordar || "";
+  $("txt-recordar").hidden = !ev.recordar;
+  $("btn-continuar").hidden = true;
+  mostrar("pantalla-audio");
+
+  if (ev.audio) {
+    $("ondas").classList.add("hablando");
+    try {
+      await reproducir(ev.audio);
+    } catch (err) {
+      aviso("No se pudo reproducir: " + err.message, 5000);
+    }
+    $("ondas").classList.remove("hablando");
+  }
+  if (turno !== eventoEnCurso) return; // otro evento tomó la pantalla
+
+  // Si hay algo que recordar, se queda en pantalla hasta que toquen Continuar.
+  if (ev.recordar) {
+    $("btn-continuar").hidden = false;
+  } else {
+    mostrar("pantalla-inicio");
+  }
+  // Etapa 4: aquí se elige al líder cuando ev.region y no es repetición.
+}
+
+// ---------- Arranque ----------
+function arrancarPiedra() {
+  siBloqueado((reintentar) => {
+    $("tocar-audio").hidden = false;
+    $("btn-tocar-audio").onclick = () => { $("tocar-audio").hidden = true; reintentar(); };
+  });
+
+  $("btn-despertar").addEventListener("click", () => {
+    estado.cambiar({ despierta: true });
+    pedirAlmacenamientoFijo();
+    mantenerPantallaEncendida();
+    ejecutarEvento("DESPERTAR");
+  });
+
+  $("btn-continuar").addEventListener("click", () => { detener(); mostrar("pantalla-inicio"); });
+  $("btn-repetir").addEventListener("click", () => {
+    const id = estado.leer().ultimoEvento;
+    if (id) ejecutarEvento(id, { repetir: true });
+  });
+  $("btn-escanear").addEventListener("click", () => aviso("El escáner llega en la etapa 2."));
+  $("btn-runas").addEventListener("click", () => aviso("El teclado de runas llega en la etapa 2."));
+  $("btn-camara").addEventListener("click", () => aviso("La Cámara Sheikah llega en la etapa 4."));
+  $("btn-sensor").addEventListener("click", () => aviso("El Sensor llega en la etapa 3."));
+
+  presionLarga($("zona-secreta"), 3000, () => abrirPanel());
+
+  if (estado.leer().despierta) {
+    mantenerPantallaEncendida();
+    mostrar("pantalla-inicio");
+  } else {
+    mostrar("pantalla-dormida");
+  }
+}
+
+function arrancarSurface() {
+  document.title = "Piedra Sheikah — Surface";
+  mostrar("pantalla-dormida");
+  document.querySelector("#pantalla-dormida .leyenda").textContent = "Modo Surface: llega en la etapa 5";
+  $("btn-despertar").disabled = true;
+  presionLarga($("zona-secreta"), 3000, () => abrirPanel());
+}
+
+// ---------- Utilidades ----------
+export function presionLarga(el, ms, fn) {
+  let t = null;
+  const empezar = (e) => { e.preventDefault(); t = setTimeout(fn, ms); };
+  const cancelar = () => clearTimeout(t);
+  el.addEventListener("pointerdown", empezar);
+  el.addEventListener("pointerup", cancelar);
+  el.addEventListener("pointerleave", cancelar);
+  el.addEventListener("pointercancel", cancelar);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+
+let candado = null;
+async function mantenerPantallaEncendida() {
+  try {
+    if ("wakeLock" in navigator && !candado) {
+      candado = await navigator.wakeLock.request("screen");
+      candado.addEventListener("release", () => { candado = null; });
+    }
+  } catch { /* sin permiso: no pasa nada */ }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && estado.leer().despierta) mantenerPantallaEncendida();
+});
+
+async function pedirAlmacenamientoFijo() {
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+}
+
+async function registrarSW() {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    registroSW = await navigator.serviceWorker.register("sw.js");
+    // Si hay internet, revisa si hay versión nueva al abrir.
+    if (navigator.onLine) registroSW.update().catch(() => {});
+  } catch (e) {
+    console.warn("No se pudo registrar el service worker", e);
+  }
+}
+
+const modoSurface = new URLSearchParams(location.search).get("modo") === "surface";
+registrarSW();
+if (modoSurface) arrancarSurface(); else arrancarPiedra();

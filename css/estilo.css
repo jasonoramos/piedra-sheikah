@@ -1,0 +1,158 @@
+/* Piedra Sheikah: piedra azul muy oscura, líneas y brillos cian, acentos naranjas. */
+
+@font-face { font-family: "Cinzel"; font-weight: 400; src: url("../fonts/cinzel-latin-400-normal.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Cinzel"; font-weight: 700; src: url("../fonts/cinzel-latin-700-normal.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Garamond"; font-weight: 400; src: url("../fonts/eb-garamond-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Garamond"; font-style: italic; src: url("../fonts/eb-garamond-latin-400-italic.woff2") format("woff2"); }
+
+:root {
+  --fondo: #0b1622;
+  --piedra: #13263a;
+  --piedra-clara: #1c3550;
+  --cian: #46e1f0;
+  --cian-tenue: rgba(70, 225, 240, 0.25);
+  --naranja: #ff963c;
+  --texto: #d9f4f8;
+  --texto-tenue: #7fa3b3;
+  --rojo: #ff5a5a;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0; height: 100%;
+  background: radial-gradient(ellipse at 50% 30%, var(--piedra-clara), var(--fondo) 70%) fixed, var(--fondo);
+  color: var(--texto);
+  font-family: "Garamond", Georgia, serif;
+  font-size: 20px;
+  overscroll-behavior: none;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+  overflow: hidden;
+}
+
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+.pantalla {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  gap: 28px;
+  animation: aparecer 0.5s ease;
+}
+.pantalla[hidden] { display: none; }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Piedra dormida ---------- */
+.piedra-dormida {
+  width: 64vmin; height: 64vmin; border-radius: 50%;
+  border: 3px solid var(--cian-tenue);
+  display: grid; place-items: center;
+  animation: latido 3.2s ease-in-out infinite;
+}
+.ojo {
+  width: 46%; height: 46%; border-radius: 50%;
+  border: 3px solid var(--cian);
+  display: grid; place-items: center;
+  box-shadow: 0 0 30px var(--cian-tenue), inset 0 0 20px var(--cian-tenue);
+}
+.pupila { width: 30%; height: 30%; border-radius: 50%; background: var(--naranja); box-shadow: 0 0 24px var(--naranja); }
+@keyframes latido {
+  0%, 100% { box-shadow: 0 0 10px var(--cian-tenue); opacity: 0.55; }
+  50% { box-shadow: 0 0 60px var(--cian-tenue); opacity: 1; }
+}
+.leyenda { font-family: "Cinzel"; letter-spacing: 0.2em; color: var(--texto-tenue); font-size: 0.85rem; text-transform: uppercase; }
+
+/* ---------- Inicio ---------- */
+.cabecera { position: absolute; top: max(28px, env(safe-area-inset-top)); left: 0; right: 0; text-align: center; }
+.region { font-family: "Cinzel"; font-weight: 700; font-size: 1.5rem; letter-spacing: 0.12em; color: var(--cian); text-shadow: 0 0 14px var(--cian-tenue); }
+.lider { font-style: italic; color: var(--texto-tenue); margin-top: 4px; min-height: 1.3em; }
+
+.escanear {
+  position: relative; width: 58vmin; height: 58vmin; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle, var(--piedra-clara), var(--piedra));
+  border: 3px solid var(--cian);
+  box-shadow: 0 0 40px var(--cian-tenue), inset 0 0 40px rgba(0,0,0,0.5);
+}
+.escanear:active { transform: scale(0.97); }
+.escanear .anillo { position: absolute; inset: 12%; border-radius: 50%; border: 2px dashed var(--cian-tenue); animation: girar 18s linear infinite; }
+.escanear .etiqueta { font-family: "Cinzel"; font-weight: 700; font-size: 1.3rem; letter-spacing: 0.15em; color: var(--cian); text-transform: uppercase; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+.herramientas {
+  position: absolute; bottom: max(28px, env(safe-area-inset-bottom)); left: 12px; right: 12px;
+  display: flex; justify-content: center; gap: 10px;
+}
+.herramienta {
+  flex: 1; max-width: 110px; padding: 12px 4px;
+  border: 2px solid var(--cian-tenue); border-radius: 14px;
+  background: rgba(19, 38, 58, 0.8);
+  font-family: "Cinzel"; font-size: 0.75rem; letter-spacing: 0.06em;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.herramienta[hidden] { display: none; }
+.herramienta .icono { font-size: 1.6rem; color: var(--cian); font-family: sans-serif; }
+.herramienta:active { background: var(--piedra-clara); }
+
+/* ---------- Un personaje habla ---------- */
+.personaje { font-family: "Cinzel"; font-weight: 700; font-size: 1.6rem; letter-spacing: 0.1em; text-align: center; color: var(--cian); text-shadow: 0 0 16px var(--cian-tenue); }
+.ondas { display: flex; align-items: center; gap: 8px; height: 90px; }
+.ondas span { width: 10px; height: 20px; border-radius: 5px; background: var(--cian); box-shadow: 0 0 12px var(--cian-tenue); }
+.ondas.hablando span { animation: onda 0.9s ease-in-out infinite; }
+.ondas.hablando span:nth-child(2) { animation-delay: 0.15s; }
+.ondas.hablando span:nth-child(3) { animation-delay: 0.3s; }
+.ondas.hablando span:nth-child(4) { animation-delay: 0.45s; }
+.ondas.hablando span:nth-child(5) { animation-delay: 0.6s; }
+@keyframes onda { 0%, 100% { height: 16px; } 50% { height: 80px; } }
+
+.recordar {
+  max-width: 34ch; padding: 20px 22px;
+  border: 2px solid var(--naranja); border-radius: 14px;
+  background: rgba(255, 150, 60, 0.08);
+  font-style: italic; font-size: 1.25rem; line-height: 1.4; text-align: center;
+  white-space: pre-line;
+}
+.recordar[hidden] { display: none; }
+
+/* ---------- Botones y avisos ---------- */
+.boton {
+  display: block; width: 100%; max-width: 320px; margin: 10px auto;
+  padding: 14px 18px; border-radius: 12px;
+  border: 2px solid var(--cian); background: var(--piedra);
+  font-family: "Cinzel"; font-weight: 700; letter-spacing: 0.08em;
+}
+.boton[hidden] { display: none; }
+.boton:active { background: var(--piedra-clara); }
+.boton.secundario { border-color: var(--cian-tenue); font-weight: 400; }
+.boton.peligro { border-color: var(--rojo); color: var(--rojo); }
+
+.aviso {
+  position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%);
+  max-width: 86vw; padding: 12px 18px; border-radius: 12px;
+  background: rgba(11, 22, 34, 0.95); border: 1px solid var(--cian-tenue);
+  text-align: center; z-index: 30;
+}
+.aviso[hidden] { display: none; }
+
+.velo { position: fixed; inset: 0; background: rgba(5, 10, 16, 0.85); display: grid; place-items: center; z-index: 40; }
+.velo[hidden] { display: none; }
+
+#zona-secreta { position: fixed; top: 0; right: 0; width: 70px; height: 70px; z-index: 20; }
+
+/* ---------- Panel de adultos ---------- */
+.panel { position: fixed; inset: 0; z-index: 50; background: var(--fondo); overflow-y: auto; font-family: system-ui, sans-serif; font-size: 16px; user-select: text; }
+.panel[hidden] { display: none; }
+.panel-contenido { max-width: 520px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 60px; }
+.panel h2 { font-family: "Cinzel"; color: var(--cian); }
+.panel h3 { margin-top: 28px; border-bottom: 1px solid var(--cian-tenue); padding-bottom: 4px; color: var(--naranja); font-weight: 600; }
+.datos { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+.datos dt { color: var(--texto-tenue); }
+.datos dd { margin: 0; }
+.ok { color: #6ee59a; }
+.mal { color: var(--rojo); }
+.lista { display: grid; gap: 6px; }
+.lista button { text-align: left; padding: 10px 12px; border-radius: 8px; background: var(--piedra); border: 1px solid var(--cian-tenue); font-family: system-ui, sans-serif; font-size: 15px; }
+.lista button.sonando { border-color: var(--naranja); }
+.enlace { color: var(--cian); }
+.panel .boton { font-family: system-ui, sans-serif; font-size: 16px; }
