@@ -138,7 +138,25 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .velo { position: fixed; inset: 0; background: rgba(5, 10, 16, 0.85); display: grid; place-items: center; z-index: 40; }
 .velo[hidden] { display: none; }
 
-#zona-secreta { position: fixed; top: 0; right: 0; width: 70px; height: 70px; z-index: 20; }
+/* Zona secreta del panel: esquina superior derecha, un poco abajo del borde (donde Android
+   escucha el gesto de la barra del sistema). touch-action: none evita que Chrome la cancele. */
+#zona-secreta {
+  position: fixed; top: calc(env(safe-area-inset-top) + 16px); right: 0;
+  width: 100px; height: 100px; z-index: 20;
+  touch-action: none;
+}
+#zona-secreta::after {
+  content: ""; position: absolute; inset: 30px; border-radius: 50%;
+  border: 3px solid var(--cian-tenue); opacity: 0; transform: scale(0.2);
+}
+/* Aparece tras medio segundo (un toque normal no muestra nada) y se llena hasta abrir el panel. */
+#zona-secreta.presionando::after {
+  animation: llenar calc(var(--duracion, 3000ms) - 500ms) linear 500ms forwards;
+}
+@keyframes llenar {
+  from { opacity: 0.4; transform: scale(0.2); }
+  to { opacity: 1; transform: scale(1); border-color: var(--cian); }
+}
 
 /* ---------- Panel de adultos ---------- */
 .panel { position: fixed; inset: 0; z-index: 50; background: var(--fondo); overflow-y: auto; font-family: system-ui, sans-serif; font-size: 16px; user-select: text; }

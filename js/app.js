@@ -117,13 +117,28 @@ function arrancarSurface() {
 }
 
 // ---------- Utilidades ----------
+// Presión larga tolerante: el dedo puede moverse un poco sin cancelar. Mientras cuenta,
+// el elemento lleva la clase "presionando" (muestra un anillo que se llena).
 export function presionLarga(el, ms, fn) {
-  let t = null;
-  const empezar = (e) => { e.preventDefault(); t = setTimeout(fn, ms); };
-  const cancelar = () => clearTimeout(t);
-  el.addEventListener("pointerdown", empezar);
+  const TOLERANCIA = 45; // px que el dedo puede moverse
+  let t = null, x0 = 0, y0 = 0, id = null;
+  el.style.setProperty("--duracion", ms + "ms");
+  const cancelar = () => {
+    clearTimeout(t); t = null; id = null;
+    el.classList.remove("presionando");
+  };
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    cancelar();
+    id = e.pointerId; x0 = e.clientX; y0 = e.clientY;
+    try { el.setPointerCapture(id); } catch {}
+    el.classList.add("presionando");
+    t = setTimeout(() => { cancelar(); fn(); }, ms);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerId === id && Math.hypot(e.clientX - x0, e.clientY - y0) > TOLERANCIA) cancelar();
+  });
   el.addEventListener("pointerup", cancelar);
-  el.addEventListener("pointerleave", cancelar);
   el.addEventListener("pointercancel", cancelar);
   el.addEventListener("contextmenu", (e) => e.preventDefault());
 }
