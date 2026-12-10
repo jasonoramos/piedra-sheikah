@@ -1,27 +1,31 @@
-# Publicar la Piedra Sheikah en GitHub Pages
+# Publicar la Piedra Sheikah
 
-La app tiene que estar en una dirección con HTTPS para que funcionen la instalación, el modo avión y la cámara. GitHub Pages lo da gratis.
+Esta carpeta es su propio repositorio público, `jasonoramos/piedra-sheikah`. GitHub Pages publica lo que esté en `main` en:
 
-## La primera vez
+**https://jasonoramos.github.io/piedra-sheikah/**
 
-1. Entra a https://github.com e inicia sesión.
-2. Arriba a la derecha: **+** → **New repository**.
-   - Nombre: por ejemplo `piedra` (la dirección quedará `https://TU-USUARIO.github.io/piedra/`).
-   - **Public** (Pages gratis solo funciona con repositorios públicos).
-   - Marca **Add a README file**.
-   - **Create repository**.
-3. En el repositorio: **Add file** → **Upload files**.
-4. Abre la carpeta `C:\fragmentos_de_la_trifuerza\app` en el Explorador, selecciona **todo lo que hay adentro** (no la carpeta `app` misma: `index.html`, `sw.js`, `manifest.webmanifest` y las carpetas `audio`, `css`, `fonts`, `img`, `js`; no hace falta subir este `PUBLICAR.md`) y arrástralo a la página.
-5. Espera a que terminen de subir y aprieta **Commit changes**.
-6. **Settings** → **Pages** (menú izquierdo). En *Build and deployment*: Source **Deploy from a branch**, Branch **main** y carpeta **/ (root)** → **Save**.
-7. Espera 1 o 2 minutos y recarga esa página: arriba aparece *Your site is live at …*. Esa es la dirección de la app.
+Todo lo que esté aquí es público: no pongas nombres de los niños ni secretos.
 
 ## Cada actualización
 
-1. Claude sube el número en `js/version.js`.
-2. Repite los pasos 3 a 5 con los archivos que cambiaron (o con todo; los que ya existen se reemplazan).
-3. En el celular, con internet, abre la app, espera unos segundos y entra al panel de adultos: aparece **Usar la versión nueva**. Revisa que *Versión guardada* sea la nueva y que diga *Lista para modo avión*.
+1. Subir el número en `js/version.js` (si no, el celular no se entera del cambio).
+2. Desde esta carpeta (`C:\fragmentos_de_la_trifuerza\app`):
 
-## Abrir el panel de adultos
+   ```
+   git add -A
+   git commit -m "Qué cambió"
+   git push
+   ```
 
-Mantén presionada la **esquina superior derecha** de la pantalla durante 3 segundos.
+3. Esperar 1 o 2 minutos a que Pages publique.
+4. En el celular, con internet: abrir la app, esperar unos segundos, entrar al panel de adultos y tocar **Usar la versión nueva**. Revisar que *Versión guardada* sea la nueva y que diga *Lista para modo avión*.
+
+## Instalar en el celular (la primera vez)
+
+1. Con internet, abrir la dirección en Chrome.
+2. Menú ⋮ → **Agregar a pantalla principal** o **Instalar app**.
+3. Abrir la app instalada y entrar al panel de adultos: debe decir *Lista para modo avión*.
+
+## Panel de adultos
+
+Mantener presionada la **esquina superior derecha** de la pantalla durante 3 segundos.
