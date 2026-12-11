@@ -6,6 +6,7 @@ function inicial() {
     despierta: false,
     region: "establo",
     desbloqueado: [],      // "sensor", "ganon"
+    cofreEncontrado: false, // el Sensor ya llegó al cofre del desierto: se esconde
     ultimoEvento: null,    // para el botón Repetir
     usados: [],            // eventos ya disparados: si se repiten, solo suena su audio
     heroes: [],            // nombres (etapa 4)

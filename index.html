@@ -65,6 +65,21 @@
     <button id="btn-teclado-volver" class="boton secundario">Volver</button>
   </section>
 
+  <!-- 6. Sensor: solo el ojo, que late y se calienta al acercarse al cofre -->
+  <section id="pantalla-sensor" class="pantalla" hidden>
+    <div id="ojo-sensor" class="ojo-sensor buscando">
+      <span class="anillo"></span>
+      <span class="ojo"><span class="pupila"></span></span>
+    </div>
+    <div id="sim-control" class="sim-control" hidden>
+      <div id="sim-texto">Simulación</div>
+      <input id="sim-distancia" type="range" min="0" max="80" step="1" value="50">
+    </div>
+    <nav class="herramientas">
+      <button id="btn-sensor-volver" class="herramienta"><span class="icono">←</span>Volver</button>
+    </nav>
+  </section>
+
   <!-- Aviso breve -->
   <div id="aviso" class="aviso" hidden></div>
 
@@ -111,6 +126,34 @@
         <dt>Códigos usados</dt><dd id="p-usados">—</dd>
         <dt>Lector de QR</dt><dd id="p-lector">—</dd>
       </dl>
+
+      <h3>Sensor del desierto</h3>
+      <dl class="datos">
+        <dt>Permiso de ubicación</dt><dd id="p-permiso">—</dd>
+        <dt>GPS</dt><dd id="p-gps">—</dd>
+        <dt>Cofre</dt><dd id="p-cofre">—</dd>
+        <dt>Distancia al cofre</dt><dd id="p-distancia">—</dd>
+        <dt>Cofre encontrado</dt><dd id="p-encontrado">—</dd>
+      </dl>
+      <button class="boton secundario" id="btn-permiso-gps" hidden>Pedir permiso de ubicación</button>
+      <button class="boton" id="btn-grabar-cofre">Grabar ubicación del cofre</button>
+      <p class="nota">Párate justo sobre el cofre y deja el celular quieto unos 30 s.</p>
+
+      <h4>Niveles (metros)</h4>
+      <div class="niveles">
+        <label>Frío desde <input type="number" id="n-0" min="1" step="1" inputmode="numeric"></label>
+        <label>Tibio desde <input type="number" id="n-1" min="1" step="1" inputmode="numeric"></label>
+        <label>Caliente desde <input type="number" id="n-2" min="1" step="1" inputmode="numeric"></label>
+        <label>Muy caliente desde <input type="number" id="n-3" min="1" step="1" inputmode="numeric"></label>
+        <label>Llegada <input type="number" id="n-llegada" min="1" step="1" inputmode="numeric"></label>
+      </div>
+      <p class="nota">Más lejos que "Frío desde" es helado. La llegada cuenta tras 3 s dentro de su distancia.</p>
+      <button class="boton secundario" id="btn-guardar-niveles">Guardar niveles</button>
+      <button class="boton secundario" id="btn-niveles-iniciales">Volver a los valores iniciales</button>
+
+      <button class="boton secundario" id="btn-simular">Probar el sensor (simulado)</button>
+      <button class="boton peligro" id="btn-forzar-llegada">Forzar llegada</button>
+      <h3>Reiniciar</h3>
       <button class="boton peligro" id="btn-reiniciar">Reiniciar el juego</button>
       <p><a href="?modo=surface" class="enlace">Abrir modo Surface</a></p>
 

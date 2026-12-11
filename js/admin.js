@@ -1,22 +1,37 @@
-// Panel secreto de adultos: versión, estado del modo avión, pruebas de audio y eventos, reinicio.
+// Panel secreto de adultos: versión, estado del modo avión, pruebas de audio y eventos, Sensor, reinicio.
 import { EVENTOS, REGIONES, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
-import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo } from "./app.js";
+import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada } from "./app.js";
+import * as gps from "./gps.js";
 import { motorQR } from "./escaner.js";
 
 const $ = (id) => document.getElementById(id);
 let listo = false;
+let ticSensor = null;
+let grabando = false;
 
 export function abrirPanel() {
   if (!listo) prepararPanel();
   $("panel").hidden = false;
+  pintarNiveles();
   revisar();
+  encenderGPSPanel();
+  ticSensor = setInterval(pintarSensor, 1000);
 }
 
 function cerrarPanel() {
   detener();
+  clearInterval(ticSensor);
+  gps.soltar("panel");
   $("panel").hidden = true;
+}
+
+// Con el panel abierto el GPS se enciende para ver la distancia en vivo, pero solo si ya hay
+// permiso (así abrir el panel nunca hace aparecer la pregunta de Chrome).
+async function encenderGPSPanel() {
+  if ((await gps.permiso()) === "granted" && !$("panel").hidden) gps.pedir("panel");
+  pintarSensor();
 }
 
 function prepararPanel() {
@@ -43,9 +58,41 @@ function prepararPanel() {
     w.postMessage("actualizar");
   };
   $("btn-reiniciar").onclick = () => {
-    if (confirm("¿Reiniciar el juego? La Piedra vuelve a dormirse y se borra el avance. Los nombres de los héroes se conservan.")) {
+    if (confirm("¿Reiniciar el juego? La Piedra vuelve a dormirse y se borra el avance. Los nombres de los héroes, la ubicación del cofre y los niveles del Sensor se conservan.")) {
       estado.reiniciar();
       location.reload();
+    }
+  };
+
+  // Sensor del desierto.
+  $("btn-permiso-gps").onclick = async () => {
+    pintar("p-permiso", "Esperando…");
+    const ok = await gps.pedirPermiso();
+    if (!ok) alert("Sin permiso. En Chrome: ⋮ → Configuración → Configuración de sitios → Ubicación, y permite esta página.");
+    encenderGPSPanel();
+  };
+  $("btn-grabar-cofre").onclick = grabarCofre;
+  $("btn-guardar-niveles").onclick = () => {
+    const niveles = [0, 1, 2, 3].map((i) => Number($("n-" + i).value));
+    const llegada = Number($("n-llegada").value);
+    if (!gps.nivelesValidos(niveles, llegada)) {
+      alert("Los números deben ir de mayor a menor (frío > tibio > caliente > muy caliente > llegada) y ser mayores que 0.");
+      return;
+    }
+    gps.guardarAjustes({ niveles, llegada });
+    alert("Niveles guardados.");
+    pintarSensor();
+  };
+  $("btn-niveles-iniciales").onclick = () => {
+    gps.guardarAjustes({ niveles: [...gps.NIVELES_INICIALES], llegada: gps.LLEGADA_INICIAL });
+    pintarNiveles();
+    pintarSensor();
+  };
+  $("btn-simular").onclick = () => { cerrarPanel(); abrirSensor({ simulacion: true }); };
+  $("btn-forzar-llegada").onclick = () => {
+    if (confirm("¿Forzar la llegada al cofre? Suena el hallazgo y el botón Sensor se esconde.")) {
+      cerrarPanel();
+      forzarLlegada();
     }
   };
 
@@ -122,8 +169,81 @@ async function revisar() {
   pintar("p-region", REGIONES[e.region] || e.region);
   pintar("p-desbloqueado", e.desbloqueado.length ? e.desbloqueado.join(", ") : "nada");
   pintar("p-usados", e.usados.length ? e.usados.join(", ") : "ninguno");
+  pintarSensor();
   const motor = await motorQR();
   pintar("p-lector", motor === "BarcodeDetector" ? "Chrome (BarcodeDetector) ✓" : "jsQR (respaldo)");
+}
+
+// ---------- Sensor ----------
+function pintarNiveles() {
+  const a = gps.ajustes();
+  a.niveles.forEach((n, i) => { $("n-" + i).value = n; });
+  $("n-llegada").value = a.llegada;
+}
+
+const hace = (t) => Math.round((Date.now() - t) / 1000) + " s";
+
+async function pintarSensor() {
+  if ($("panel").hidden) return;
+  const permiso = await gps.permiso();
+  const textos = { granted: "Concedido ✓", prompt: "Todavía no se ha pedido", denied: "Negado", desconocido: "—" };
+  pintar("p-permiso", textos[permiso] || permiso, permiso === "granted" ? true : permiso === "denied" ? false : undefined);
+  $("btn-permiso-gps").hidden = permiso === "granted";
+
+  const g = gps.info();
+  if (g.error && !g.ultima) {
+    const errores = { 1: "Sin permiso", 2: "No disponible (¿la ubicación del celular está apagada?)", 3: "Tardó demasiado" };
+    pintar("p-gps", errores[g.error.codigo] || g.error.mensaje, false);
+  } else if (g.ultima) {
+    const u = g.ultima;
+    pintar("p-gps", `± ${Math.round(u.precision)} m, hace ${hace(u.t)}` + (g.activo ? "" : " (apagado)"),
+      u.precision <= gps.PRECISION_MAXIMA && Date.now() - u.t < gps.LECTURA_VIEJA);
+  } else {
+    pintar("p-gps", g.activo ? "Buscando señal… (sin internet puede tardar unos minutos)" : "Apagado");
+  }
+
+  const a = gps.ajustes();
+  if (!grabando) {
+    if (a.cofre) {
+      const c = a.cofre;
+      pintar("p-cofre", `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)} · ± ${Math.round(c.precision)} m · ${c.lecturas} lecturas · ${new Date(c.fecha).toLocaleString("es-MX")}`, true);
+    } else {
+      pintar("p-cofre", "Sin grabar", false);
+    }
+  }
+  $("btn-grabar-cofre").textContent = a.cofre ? "Regrabar ubicación del cofre" : "Grabar ubicación del cofre";
+
+  if (a.cofre && g.ultima) {
+    const d = gps.distancia(g.ultima, a.cofre);
+    pintar("p-distancia", `${Math.round(d)} m (${gps.NOMBRES_NIVEL[gps.nivelDe(d, a.niveles)]}${d <= a.llegada ? ", llegada" : ""})`);
+  } else {
+    pintar("p-distancia", "—");
+  }
+  pintar("p-encontrado", estado.leer().cofreEncontrado ? "Sí (el botón Sensor está escondido)" : "No");
+}
+
+async function grabarCofre() {
+  if (grabando) return;
+  if ((await gps.permiso()) !== "granted" && !(await gps.pedirPermiso())) {
+    alert("La app no tiene permiso de ubicación.");
+    return;
+  }
+  grabando = true;
+  const b = $("btn-grabar-cofre");
+  b.disabled = true;
+  const resultado = await gps.grabarCofre(30000, ({ segundos, lecturas, precision }) => {
+    pintar("p-cofre", `Grabando… ${segundos} de 30 s · ${lecturas} lecturas` + (precision ? ` · mejor ± ${Math.round(precision)} m` : ""));
+  });
+  grabando = false;
+  b.disabled = false;
+  if (!resultado) {
+    alert("No llegó ninguna lectura útil del GPS. Revisa que la ubicación del celular esté encendida, espera a que el GPS se ubique y vuelve a intentarlo.");
+  } else if (confirm(`Lectura: ± ${Math.round(resultado.precision)} m con ${resultado.lecturas} lecturas.` +
+      (resultado.precision > 10 ? "\nOjo: la precisión es baja; conviene esperar un poco y regrabar." : "") +
+      "\n¿Guardarla como la ubicación del cofre?")) {
+    gps.guardarAjustes({ cofre: { lat: resultado.lat, lon: resultado.lon, precision: resultado.precision, lecturas: resultado.lecturas, fecha: Date.now() } });
+  }
+  pintarSensor();
 }
 
 function preguntarSW() {

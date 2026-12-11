@@ -19,6 +19,8 @@ const ARCHIVOS = [
   "js/runas.js",
   "js/teclado.js",
   "js/escaner.js",
+  "js/gps.js",
+  "js/sensor.js",
   "lib/jsQR.js",
   "fonts/cinzel-latin-400-normal.woff2",
   "fonts/cinzel-latin-700-normal.woff2",

@@ -5,9 +5,11 @@ import { reproducir, detener, siBloqueado } from "./audio.js";
 import { abrirPanel } from "./admin.js";
 import { abrirEscaner, cerrarEscaner, alternarLuz } from "./escaner.js";
 import { prepararTeclado, limpiarTeclado } from "./teclado.js";
+import { prepararSensor, iniciarSensor, cerrarSensor, forzarHallazgo } from "./sensor.js";
+import * as gps from "./gps.js";
 
 const $ = (id) => document.getElementById(id);
-const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado"];
+const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor"];
 
 export const VERSION = self.APP_VERSION;
 export let registroSW = null;
@@ -17,6 +19,7 @@ let actual = null;
 export function mostrar(id) {
   if (actual === "pantalla-escaner" && id !== actual) { cerrarEscaner(); $("aviso").hidden = true; }
   if (actual === "pantalla-teclado" && id !== actual) limpiarTeclado();
+  if (actual === "pantalla-sensor" && id !== actual) cerrarSensor();
   actual = id;
   for (const p of PANTALLAS) $(p).hidden = p !== id;
   if (id === "pantalla-inicio") pintarInicio();
@@ -27,7 +30,7 @@ function pintarInicio() {
   $("txt-region").textContent = REGIONES[e.region] || "";
   const lider = e.lideres[e.region];
   $("txt-lider").textContent = lider ? "Líder: " + lider : "";
-  $("btn-sensor").hidden = !e.desbloqueado.includes("sensor");
+  $("btn-sensor").hidden = !e.desbloqueado.includes("sensor") || e.cofreEncontrado;
   $("btn-repetir").hidden = !e.ultimoEvento;
 }
 
@@ -56,6 +59,7 @@ export async function ejecutarEvento(id, { repetir = false } = {}) {
     if (ev.region) cambios.region = ev.region;
     estado.cambiar(cambios);
     if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
+    gpsDelJuego();
   }
 
   $("txt-personaje").textContent = ev.personaje || "";
@@ -119,6 +123,37 @@ function abrirRunas() {
   mostrar("pantalla-teclado");
 }
 
+// ---------- Sensor ----------
+// El GPS escucha en silencio mientras estén en el desierto y no hayan encontrado el cofre,
+// así ya está ubicado cuando escriban DUNA.
+function gpsDelJuego() {
+  const e = estado.leer();
+  if (e.region === "desierto" && !e.cofreEncontrado) gps.pedir("juego");
+  else gps.soltar("juego");
+}
+
+export function abrirSensor({ simulacion = false } = {}) {
+  detener();
+  mostrar("pantalla-sensor");
+  iniciarSensor({ simulacion });
+}
+
+// "Forzar llegada" del panel de adultos.
+export function forzarLlegada() {
+  detener();
+  mostrar("pantalla-sensor");
+  forzarHallazgo();
+}
+
+function alHallarCofre({ simulado }) {
+  if (!simulado) {
+    estado.cambiar({ cofreEncontrado: true });
+    gpsDelJuego();
+  }
+  // El ojo se queda encendido un momento y luego regresa al inicio (sin el botón Sensor).
+  setTimeout(() => { if (actual === "pantalla-sensor") mostrar("pantalla-inicio"); }, 4500);
+}
+
 // Si la app se va al fondo con la cámara abierta, se apaga la cámara.
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && actual === "pantalla-escaner") mostrar("pantalla-inicio");
@@ -151,10 +186,13 @@ function arrancarPiedra() {
   $("btn-runas").addEventListener("click", abrirRunas);
   $("btn-teclado-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
   $("btn-camara").addEventListener("click", () => aviso("La Cámara Sheikah llega en la etapa 4."));
-  $("btn-sensor").addEventListener("click", () => aviso("El Sensor llega en la etapa 3."));
+  prepararSensor({ alHallar: alHallarCofre, alAvisar: aviso });
+  $("btn-sensor").addEventListener("click", () => abrirSensor());
+  $("btn-sensor-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
 
   presionLarga($("zona-secreta"), 3000, () => abrirPanel());
 
+  gpsDelJuego();
   if (estado.leer().despierta) {
     mantenerPantallaEncendida();
     mostrar("pantalla-inicio");
