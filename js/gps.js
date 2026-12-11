@@ -12,11 +12,14 @@ export const NOMBRES_NIVEL = ["helado", "frío", "tibio", "caliente", "muy calie
 
 export const PRECISION_MAXIMA = 25;        // m: lecturas con más error no cuentan para el sensor
 export const LECTURA_VIEJA = 12000;        // ms: sin lecturas buenas en este tiempo, "buscando"
-const SOSTENER_NIVEL = 1500;               // ms que un nivel nuevo debe sostenerse
 const SOSTENER_LLEGADA = 3000;             // ms dentro de la distancia de llegada
-const VENTANA = 3;                         // lecturas para la mediana
-// Para cambiar de nivel hay que pasar la frontera por un margen: 15 % de ella, máximo 2.5 m.
-const margen = (frontera) => Math.min(2.5, 0.15 * frontera);
+
+// Respuesta del sensor (editable en el panel):
+// lecturas: cuántas lecturas se promedian (pesando más las precisas);
+// margen: cuánto hay que pasar una frontera para cambiar de nivel (15 % de ella, hasta este máximo, en m);
+// sostener: cuánto debe sostenerse un nivel nuevo (ms).
+export const SUAVIZADO_FABRICA = { lecturas: 2, margen: 1.5, sostener: 1000 };
+const margen = (frontera, maximo) => Math.min(maximo, 0.15 * frontera);
 
 export function ajustes() {
   let a = {};
@@ -25,7 +28,14 @@ export function ajustes() {
     cofre: a.cofre || null,
     niveles: Array.isArray(a.niveles) && a.niveles.length === 4 ? a.niveles : [...NIVELES_INICIALES],
     llegada: typeof a.llegada === "number" ? a.llegada : LLEGADA_INICIAL,
+    suavizado: { ...SUAVIZADO_FABRICA, ...(a.suavizado || {}) },
   };
+}
+
+export function suavizadoValido({ lecturas, margen, sostener }) {
+  return Number.isInteger(lecturas) && lecturas >= 1 && lecturas <= 5
+    && Number.isFinite(margen) && margen >= 0 && margen <= 5
+    && Number.isFinite(sostener) && sostener >= 0 && sostener <= 5000;
 }
 
 export function guardarAjustes(cambios) {
@@ -76,42 +86,59 @@ export function nivelDe(d, niveles) {
 }
 
 // ¿La distancia d sigue dentro del nivel n, con un margen extra de cada lado?
-function dentroDe(n, d, niveles) {
+function dentroDe(n, d, niveles, maximo) {
   const lejos = n === 0 ? Infinity : niveles[n - 1];
   const cerca = n === niveles.length ? 0 : niveles[n];
-  return d > cerca - margen(cerca) && d <= lejos + margen(lejos);
+  return d > cerca - margen(cerca, maximo) && d <= lejos + margen(lejos, maximo);
 }
 
-// Suaviza las distancias y decide el nivel: un cambio cuenta solo si pasa la frontera por
-// más del margen y se sostiene 1.5 s; la llegada, solo si se está dentro de su distancia 3 s seguidos.
+// Posición continua de 0 (helado lejano) a 5 (llegada), para los pitidos: entre cada par de
+// fronteras avanza en línea recta. Hasta 20 m más allá de "frío desde" sigue cambiando.
+export function cercania(d, niveles, llegada) {
+  const puntos = [niveles[0] + 20, ...niveles, llegada];
+  if (d >= puntos[0]) return 0;
+  for (let i = 1; i < puntos.length; i++) {
+    if (d >= puntos[i]) return i - 1 + (puntos[i - 1] - d) / (puntos[i - 1] - puntos[i]);
+  }
+  return puntos.length - 1;
+}
+
+// Suaviza las distancias y decide el nivel (el color del ojo): un cambio cuenta solo si pasa la
+// frontera por más del margen y se sostiene; una sola lectura de regreso no reinicia la cuenta
+// (hacen falta 2 seguidas). La llegada pide 3 s seguidos dentro de su distancia.
 export class Rastreador {
-  constructor({ niveles, llegada }) {
+  constructor({ niveles, llegada, suavizado = SUAVIZADO_FABRICA }) {
     this.niveles = niveles;
     this.llegada = llegada;
-    this.distancias = [];
+    this.suavizado = suavizado;
+    this.lecturas = [];
     this.nivel = null;
     this.cambioDesde = null;
+    this.deRegreso = 0;
     this.cercaDesde = null;
   }
 
-  agregar(d, t) {
-    this.distancias.push(d);
-    if (this.distancias.length > VENTANA) this.distancias.shift();
-    const m = mediana(this.distancias);
+  agregar(d, t, precision = 5) {
+    this.lecturas.push({ d, w: 1 / Math.max(1, precision) ** 2 });
+    if (this.lecturas.length > this.suavizado.lecturas) this.lecturas.shift();
+    const sw = this.lecturas.reduce((s, l) => s + l.w, 0);
+    const m = this.lecturas.reduce((s, l) => s + l.d * l.w, 0) / sw;
     const n = nivelDe(m, this.niveles);
     if (this.nivel === null) {
       this.nivel = n;
-    } else if (n !== this.nivel && !dentroDe(this.nivel, m, this.niveles)) {
+    } else if (n !== this.nivel && !dentroDe(this.nivel, m, this.niveles, this.suavizado.margen)) {
+      this.deRegreso = 0;
       if (this.cambioDesde === null) this.cambioDesde = t;
-      if (t - this.cambioDesde >= SOSTENER_NIVEL) { this.nivel = n; this.cambioDesde = null; }
-    } else {
+      if (t - this.cambioDesde >= this.suavizado.sostener) { this.nivel = n; this.cambioDesde = null; }
+    } else if (this.cambioDesde !== null && ++this.deRegreso >= 2) {
       this.cambioDesde = null;
+      this.deRegreso = 0;
     }
     if (m <= this.llegada) { if (this.cercaDesde === null) this.cercaDesde = t; }
     else this.cercaDesde = null;
     const llego = this.cercaDesde !== null && t - this.cercaDesde >= SOSTENER_LLEGADA;
     if (llego) this.nivel = this.niveles.length; // al llegar siempre es "muy caliente"
-    return { distancia: m, nivel: this.nivel, llego };
+    return { distancia: m, nivel: this.nivel, llego, cercania: llego ? 5 : cercania(m, this.niveles, this.llegada) };
   }
 }
 
@@ -126,6 +153,21 @@ let error = null;    // {codigo, mensaje}
 let refresco = null;
 let pidiendo = false;
 const REFRESCO = 3000; // ms
+
+// Registro de diagnóstico: las últimas 30 lecturas (solo en memoria, se ve en el panel).
+export const registro = [];
+const MAX_REGISTRO = 30;
+
+// El Sensor agrega a la última lectura lo que calculó (distancia suavizada y nivel).
+export function anotar(extra) {
+  const r = registro[registro.length - 1];
+  if (r) Object.assign(r, extra);
+}
+
+export function lecturasPorMinuto() {
+  const desde = Date.now() - 60000;
+  return registro.filter((r) => r.t >= desde).length;
+}
 
 export function pedir(razon) {
   razones.add(razon);
@@ -155,7 +197,7 @@ function encender() {
     if (pidiendo || !oyentes.size || (ultima && Date.now() - ultima.t < REFRESCO)) return;
     pidiendo = true;
     navigator.geolocation.getCurrentPosition(
-      (pos) => { pidiendo = false; if (vigilante !== null) alLeer(pos); },
+      (pos) => { pidiendo = false; if (vigilante !== null) alLeer(pos, "pedida"); },
       () => { pidiendo = false; },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }, 1000);
@@ -168,9 +210,12 @@ function apagar() {
   refresco = null;
 }
 
-function alLeer(pos) {
+function alLeer(pos, origen = "gps") {
   error = null;
   ultima = { lat: pos.coords.latitude, lon: pos.coords.longitude, precision: pos.coords.accuracy, t: Date.now() };
+  const cofre = ajustes().cofre;
+  registro.push({ t: ultima.t, precision: ultima.precision, origen, distancia: cofre ? distancia(ultima, cofre) : null });
+  if (registro.length > MAX_REGISTRO) registro.shift();
   for (const fn of oyentes) fn(ultima);
 }
 

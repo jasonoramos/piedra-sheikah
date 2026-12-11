@@ -88,6 +88,24 @@ function prepararPanel() {
     pintarNiveles();
     pintarSensor();
   };
+  $("btn-guardar-suavizado").onclick = () => {
+    const suavizado = {
+      lecturas: Number($("s-lecturas").value),
+      margen: Number($("s-margen").value),
+      sostener: Math.round(Number($("s-sostener").value) * 1000),
+    };
+    if ($("s-lecturas").value === "" || $("s-margen").value === "" || $("s-sostener").value === "" || !gps.suavizadoValido(suavizado)) {
+      alert("Lecturas: un número entero de 1 a 5. Margen: de 0 a 5 m. Tiempo: de 0 a 5 s.");
+      return;
+    }
+    gps.guardarAjustes({ suavizado });
+    alert("Respuesta guardada. Se usa la próxima vez que se abra el Sensor.");
+  };
+  $("btn-suavizado-fabrica").onclick = () => {
+    gps.guardarAjustes({ suavizado: { ...gps.SUAVIZADO_FABRICA } });
+    pintarNiveles();
+  };
+  $("btn-borrar-registro").onclick = () => { gps.registro.length = 0; pintarSensor(); };
   $("btn-reactivar-sensor").onclick = () => {
     reactivarSensor({ desbloquear: true });
     alert("Sensor reactivado: el botón Sensor está visible y el cofre cuenta como no encontrado.");
@@ -200,6 +218,19 @@ function pintarNiveles() {
   const a = gps.ajustes();
   a.niveles.forEach((n, i) => { $("n-" + i).value = n; });
   $("n-llegada").value = a.llegada;
+  $("s-lecturas").value = a.suavizado.lecturas;
+  $("s-margen").value = a.suavizado.margen;
+  $("s-sostener").value = a.suavizado.sostener / 1000;
+}
+
+function pintarRegistro() {
+  pintar("p-lpm", String(gps.lecturasPorMinuto()));
+  const m = (x) => (x === null || x === undefined ? "—" : Math.round(x) + " m");
+  $("p-registro").innerHTML = [...gps.registro].reverse().map((r) =>
+    `<tr class="${r.precision > gps.PRECISION_MAXIMA ? "mal" : ""}"><td>${new Date(r.t).toLocaleTimeString("es-MX", { hour12: false })}</td>` +
+    `<td>${Math.round(r.precision)}</td><td>${m(r.distancia)}</td><td>${m(r.suavizada)}</td>` +
+    `<td>${r.nivel === undefined || r.nivel === null ? "—" : gps.NOMBRES_NIVEL[r.nivel]}</td><td>${r.origen === "pedida" ? "pedida" : ""}</td></tr>`
+  ).join("");
 }
 
 const hace = (t) => Math.round((Date.now() - t) / 1000) + " s";
@@ -241,6 +272,7 @@ async function pintarSensor() {
     pintar("p-distancia", "—");
   }
   pintar("p-encontrado", estado.leer().cofreEncontrado ? "Sí (el botón Sensor está escondido)" : "No");
+  pintarRegistro();
 }
 
 async function grabarCofre() {

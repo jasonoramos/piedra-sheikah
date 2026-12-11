@@ -150,7 +150,25 @@
       </div>
       <p class="nota">Más lejos que "Frío desde" es helado. La llegada cuenta tras 3 s dentro de su distancia.</p>
       <button class="boton secundario" id="btn-guardar-niveles">Guardar niveles</button>
-      <button class="boton secundario" id="btn-niveles-iniciales">Volver a los valores iniciales</button>
+      <button class="boton secundario" id="btn-niveles-iniciales">Valores de fábrica de los niveles</button>
+
+      <h4>Respuesta (retraso al cambiar de color)</h4>
+      <div class="niveles">
+        <label>Lecturas promediadas (1–5) <input type="number" id="s-lecturas" min="1" max="5" step="1" inputmode="numeric"></label>
+        <label>Margen máximo (m) <input type="number" id="s-margen" min="0" max="5" step="0.5" inputmode="decimal"></label>
+        <label>Tiempo sostenido (s) <input type="number" id="s-sostener" min="0" max="5" step="0.5" inputmode="decimal"></label>
+      </div>
+      <p class="nota">Más bajos: el ojo responde antes pero puede parpadear en las fronteras. Más altos: más estable pero más lento. Los pitidos cambian siempre poco a poco con la distancia.</p>
+      <button class="boton secundario" id="btn-guardar-suavizado">Guardar respuesta</button>
+      <button class="boton secundario" id="btn-suavizado-fabrica">Valores de fábrica de la respuesta</button>
+
+      <h4>Registro de lecturas</h4>
+      <dl class="datos">
+        <dt>Lecturas por minuto</dt><dd id="p-lpm">—</dd>
+      </dl>
+      <p class="nota">Últimas 30 lecturas, la más nueva arriba. "Suav." es la distancia promediada que usa el Sensor (solo con su pantalla abierta). Se borra al cerrar la app.</p>
+      <div class="registro"><table><thead><tr><th>Hora</th><th>±</th><th>Dist.</th><th>Suav.</th><th>Nivel</th><th></th></tr></thead><tbody id="p-registro"></tbody></table></div>
+      <button class="boton secundario" id="btn-borrar-registro">Borrar registro</button>
 
       <button class="boton secundario" id="btn-reactivar-sensor">Reactivar el sensor</button>
       <p class="nota">Vuelve a mostrar el botón Sensor y marca el cofre como no encontrado, sin reiniciar el juego.</p>

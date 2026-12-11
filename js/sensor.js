@@ -1,15 +1,25 @@
-// Pantalla del Sensor: el ojo Sheikah late con pitidos que se aceleran y suben al acercarse
-// al cofre, con vibración que crece igual. Sin palabras, metros ni flecha.
+// Pantalla del Sensor: el ojo Sheikah (5 colores, uno por nivel) late con pitidos que se
+// aceleran y suben poco a poco al acercarse al cofre, con vibración que crece igual.
+// Sin palabras, metros ni flecha.
 // En modo simulación (desde el panel) la distancia sale de una barra en vez del GPS.
 import * as gps from "./gps.js";
 
 const $ = (id) => document.getElementById(id);
 
-// Por nivel: 0 helado · 1 frío · 2 tibio · 3 caliente · 4 muy caliente
-const FRECUENCIA = [440, 554, 698, 880, 1109];   // Hz
-const INTERVALO = [1600, 1100, 700, 420, 220];   // ms entre pitidos
-const VIBRACION = [15, 30, 50, 70, 90];          // ms de vibración con cada pitido
-const CALOR = [0, 0.2, 0.45, 0.7, 0.9];          // 0 azul … 1 naranja
+// Pitidos continuos: se calculan con la cercanía (0 helado lejano … 5 llegada), que cambia
+// poco a poco con la distancia, así al darse la vuelta el pitido se nota enseguida.
+// Cada tabla da el valor en las cercanías 0, 1, 2, 3, 4 y 5; entre ellas se interpola.
+const FRECUENCIA = [400, 500, 640, 820, 1040, 1240];   // Hz
+const INTERVALO = [1800, 1300, 900, 560, 320, 180];    // ms entre pitidos
+const VIBRACION = [12, 25, 42, 60, 80, 95];            // ms de vibración con cada pitido
+// El color del ojo sigue en 5 niveles: 0 helado · 1 frío · 2 tibio · 3 caliente · 4 muy caliente
+const CALOR = [0, 0.2, 0.45, 0.7, 0.9];                // 0 azul … 1 naranja
+
+function interpolar(tabla, x) {
+  const i = Math.max(0, Math.min(tabla.length - 1, x));
+  const a = Math.floor(i), b = Math.min(tabla.length - 1, a + 1);
+  return tabla[a] + (tabla[b] - tabla[a]) * (i - a);
+}
 
 let activo = false;
 let simulado = false;
@@ -17,6 +27,7 @@ let distanciaSimulada = 50;
 let rastreador = null;
 let cofre = null;
 let nivel = null;
+let cerca = 0;          // cercanía continua para los pitidos
 let ultimaBuena = 0;
 let ultimaMala = 0;     // última lectura imprecisa o error del GPS
 let reloj = null;       // siguiente pitido
@@ -94,14 +105,18 @@ function alLeer(lectura, error) {
   }
   if (!cofre) return;
   if (lectura.precision > gps.PRECISION_MAXIMA) { ultimaMala = lectura.t; return; }
-  alimentar(gps.distancia(lectura, cofre), lectura.t);
+  alimentar(gps.distancia(lectura, cofre), lectura.t, lectura.precision);
+  gps.anotar({ suavizada: rastreadorUltima.distancia, nivel });
 }
 
-function alimentar(d, t = Date.now()) {
+let rastreadorUltima = {};
+function alimentar(d, t = Date.now(), precision = 5) {
   if (!activo) return;
   ultimaBuena = t;
-  const r = rastreador.agregar(d, t);
+  const r = rastreador.agregar(d, t, precision);
+  rastreadorUltima = r;
   nivel = r.nivel;
+  cerca = r.cercania;
   pintarOjo();
   if (r.llego) hallazgo();
 }
@@ -126,11 +141,11 @@ function pintarOjo() {
 function pitar() {
   if (!activo) return;
   if (nivel !== null) {
-    tono(FRECUENCIA[nivel], 0.09, 0.35);
-    vibrar(VIBRACION[nivel]);
+    tono(interpolar(FRECUENCIA, cerca), 0.09, 0.35);
+    vibrar(Math.round(interpolar(VIBRACION, cerca)));
     latir();
   }
-  reloj = setTimeout(pitar, nivel === null ? 500 : INTERVALO[nivel]);
+  reloj = setTimeout(pitar, nivel === null ? 500 : interpolar(INTERVALO, cerca));
 }
 
 function hallazgo() {

@@ -284,3 +284,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .avance { padding: 12px 14px; border-radius: 10px; margin-bottom: 8px; font-weight: 600; }
 .avance.con-avance { border: 2px solid var(--naranja); background: rgba(255, 150, 60, 0.12); color: var(--naranja); }
 .avance.limpio { border: 1px solid rgba(110, 229, 154, 0.5); color: #6ee59a; }
+
+/* Panel: registro de lecturas */
+.registro { max-height: 320px; overflow: auto; border: 1px solid var(--cian-tenue); border-radius: 8px; }
+.registro table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.registro th, .registro td { padding: 4px 6px; text-align: right; white-space: nowrap; }
+.registro th { position: sticky; top: 0; background: var(--piedra); color: var(--texto-tenue); font-weight: 600; }
+.registro tr:nth-child(even) td { background: rgba(28, 53, 80, 0.4); }
