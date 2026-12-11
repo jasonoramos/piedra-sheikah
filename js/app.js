@@ -46,16 +46,19 @@ export function aviso(texto, ms = 2600) {
 // ---------- Eventos (QR, runas, botones) ----------
 let eventoEnCurso = 0;
 
-export async function ejecutarEvento(id, { repetir = false } = {}) {
+// forzar (desde el panel de adultos): cuenta como nuevo aunque ya se haya usado.
+export async function ejecutarEvento(id, { repetir = false, forzar = false } = {}) {
   const ev = EVENTOS[id];
   if (!ev) return;
   const turno = ++eventoEnCurso;
 
   // Un QR o código ya usado solo repite su audio: no cambia de región ni vuelve a elegir líder.
-  if (estado.leer().usados.includes(id)) repetir = true;
+  const yaUsado = estado.leer().usados.includes(id);
+  if (yaUsado && !forzar) repetir = true;
 
   if (!repetir) {
-    const cambios = { ultimoEvento: id, usados: [...estado.leer().usados, id] };
+    const usados = estado.leer().usados;
+    const cambios = { ultimoEvento: id, usados: yaUsado ? usados : [...usados, id] };
     if (ev.region) cambios.region = ev.region;
     estado.cambiar(cambios);
     if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
@@ -136,6 +139,15 @@ export function abrirSensor({ simulacion = false } = {}) {
   detener();
   mostrar("pantalla-sensor");
   iniciarSensor({ simulacion });
+}
+
+// Panel de adultos: el cofre vuelve a "no encontrado" (al grabar uno nuevo o con "Reactivar el
+// sensor"). Con desbloquear, el botón Sensor aparece aunque no hayan escrito DUNA.
+export function reactivarSensor({ desbloquear = false } = {}) {
+  estado.cambiar({ cofreEncontrado: false });
+  if (desbloquear) estado.desbloquear("sensor");
+  gpsDelJuego();
+  pintarInicio();
 }
 
 // "Forzar llegada" del panel de adultos.

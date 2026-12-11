@@ -2,7 +2,7 @@
 import { EVENTOS, REGIONES, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
-import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada } from "./app.js";
+import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor } from "./app.js";
 import * as gps from "./gps.js";
 import { motorQR } from "./escaner.js";
 
@@ -88,6 +88,11 @@ function prepararPanel() {
     pintarNiveles();
     pintarSensor();
   };
+  $("btn-reactivar-sensor").onclick = () => {
+    reactivarSensor({ desbloquear: true });
+    alert("Sensor reactivado: el botón Sensor está visible y el cofre cuenta como no encontrado.");
+    revisar();
+  };
   $("btn-simular").onclick = () => { cerrarPanel(); abrirSensor({ simulacion: true }); };
   $("btn-forzar-llegada").onclick = () => {
     if (confirm("¿Forzar la llegada al cofre? Suena el hallazgo y el botón Sensor se esconde.")) {
@@ -119,7 +124,7 @@ function prepararPanel() {
     const b = document.createElement("button");
     const como = [ev.qr && "QR " + ev.qr, ev.runas && "runas " + ev.runas].filter(Boolean).join(" · ");
     b.textContent = id + " — " + (ev.personaje || "") + (como ? " (" + como + ")" : "");
-    b.onclick = () => { cerrarPanel(); ejecutarEvento(id); };
+    b.onclick = () => { cerrarPanel(); ejecutarEvento(id, { forzar: true }); };
     le.appendChild(b);
   }
 }
@@ -166,12 +171,28 @@ async function revisar() {
   else pintar("p-nueva", navigator.onLine ? "No se encontró (toca Revisar de nuevo)" : "No se puede revisar sin internet");
 
   const e = estado.leer();
+  pintarAvance(e);
   pintar("p-region", REGIONES[e.region] || e.region);
   pintar("p-desbloqueado", e.desbloqueado.length ? e.desbloqueado.join(", ") : "nada");
   pintar("p-usados", e.usados.length ? e.usados.join(", ") : "ninguno");
   pintarSensor();
   const motor = await motorQR();
   pintar("p-lector", motor === "BarcodeDetector" ? "Chrome (BarcodeDetector) ✓" : "jsQR (respaldo)");
+}
+
+// Aviso arriba del panel: si el juego tiene avance guardado, hay que reiniciar antes del evento.
+function pintarAvance(e) {
+  const av = $("p-avance");
+  const hay = e.despierta || e.usados.length || e.cofreEncontrado || e.desbloqueado.length;
+  av.className = "avance " + (hay ? "con-avance" : "limpio");
+  if (hay) {
+    const n = e.usados.length;
+    const partes = [n === 1 ? "1 código usado" : n + " códigos usados", "región: " + (REGIONES[e.region] || e.region)];
+    if (e.cofreEncontrado) partes.push("cofre encontrado");
+    av.textContent = "⚠ Hay avance guardado: " + partes.join(" · ") + ". Antes del evento, toca «Reiniciar el juego» (abajo).";
+  } else {
+    av.textContent = "✓ Juego limpio: listo para empezar.";
+  }
 }
 
 // ---------- Sensor ----------
@@ -242,6 +263,8 @@ async function grabarCofre() {
       (resultado.precision > 10 ? "\nOjo: la precisión es baja; conviene esperar un poco y regrabar." : "") +
       "\n¿Guardarla como la ubicación del cofre?")) {
     gps.guardarAjustes({ cofre: { lat: resultado.lat, lon: resultado.lon, precision: resultado.precision, lecturas: resultado.lecturas, fecha: Date.now() } });
+    reactivarSensor(); // un cofre nuevo es una búsqueda nueva
+    revisar();
   }
   pintarSensor();
 }
