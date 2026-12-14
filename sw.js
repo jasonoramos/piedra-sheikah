@@ -26,6 +26,7 @@ const ARCHIVOS = [
   "js/fotos.js",
   "js/zip.js",
   "js/imagenes.js",
+  "js/compendio.js",
   "lib/jsQR.js",
   "fonts/cinzel-latin-400-normal.woff2",
   "fonts/cinzel-latin-700-normal.woff2",

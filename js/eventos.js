@@ -55,20 +55,38 @@ export const EVENTOS = {
     qr: "CASTILLO", runas: "MURO",
     audio: "06_ganon_risa.mp3", personaje: "Ganon", region: "castillo", desbloquea: "ganon",
   },
+  // El final: un adulto los dispara en orden con el botón discreto del inicio (presión larga).
   GANON_HUYE: {
     audio: "07_ganon_huye.mp3", personaje: "Ganon",
   },
+  PRINCESA_FINAL: {
+    audio: "08_princesa_final.mp3", personaje: "La Princesa", region: "final",
+  },
+  AHORA_HEROES: {
+    audio: "09_ahora_heroes.mp3", personaje: "La Princesa",
+  },
 };
 
-// Audios que suenan en la Surface (modo Surface, etapa 5).
-export const AUDIOS_SURFACE = {
-  narradorInicio: "10_narrador_inicio.mp3",
-  princesaInicio: "01_princesa_inicio.mp3",
-  narradorCodigo: "11_narrador_codigo.mp3",
-  princesaFinal:  "08_princesa_final.mp3",
-  ahoraHeroes:    "09_ahora_heroes.mp3",
-  musica:         "musica_princesa.mp3",
+// Pasos del final, en orden: el botón del inicio muestra solo el siguiente.
+export const PASOS_FINAL = [
+  { id: "GANON_HUYE", texto: "Ganon huye" },
+  { id: "PRINCESA_FINAL", texto: "La Princesa" },
+  { id: "AHORA_HEROES", texto: "¡Ahora, héroes!" },
+];
+
+// La Surface solo se usa al inicio, en el Establo: narrador (10), princesa (01), pausa mientras
+// abren el baúl y narrador del Código del Héroe (11). Todo lo demás pasa en el celular.
+export const SURFACE = {
+  inicio: [
+    { audio: "10_narrador_inicio.mp3", personaje: "" },
+    { audio: "01_princesa_inicio.mp3", personaje: "La Princesa" },
+  ],
+  codigo: [
+    { audio: "11_narrador_codigo.mp3", personaje: "" },
+  ],
 };
+
+export const MUSICA_COMPENDIO = "musica_princesa.mp3";
 
 export const AUDIO_LIDER = "03_piedra_lider.mp3";
 

@@ -1,5 +1,5 @@
 // Piedra Sheikah: pantallas y flujo principal.
-import { EVENTOS, REGIONES, REGIONES_CON_LIDER, AUDIO_LIDER, eventoDeQR } from "./eventos.js";
+import { EVENTOS, REGIONES, REGIONES_CON_LIDER, AUDIO_LIDER, PASOS_FINAL, SURFACE, eventoDeQR } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener, siBloqueado } from "./audio.js";
 import { abrirPanel } from "./admin.js";
@@ -11,9 +11,10 @@ import { elegirLider, prepararRuleta, girarRuleta, detenerRuleta, revelarLider }
 import { prepararCamara, abrirCamara, cerrarCamara } from "./camara.js";
 import * as fotos from "./fotos.js";
 import * as imagenes from "./imagenes.js";
+import { prepararCompendio, abrirCompendio, cerrarCompendio } from "./compendio.js";
 
 const $ = (id) => document.getElementById(id);
-const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor", "pantalla-lider", "pantalla-camara"];
+const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor", "pantalla-lider", "pantalla-camara", "pantalla-compendio", "pantalla-surface"];
 
 export const VERSION = self.APP_VERSION;
 export let registroSW = null;
@@ -26,12 +27,14 @@ export function mostrar(id) {
   if (actual === "pantalla-sensor" && id !== actual) cerrarSensor();
   if (actual === "pantalla-lider" && id !== actual) { detenerRuleta(); detener(); }
   if (actual === "pantalla-camara" && id !== actual) cerrarCamara();
+  if (actual === "pantalla-compendio" && id !== actual) cerrarCompendio();
   actual = id;
   for (const p of PANTALLAS) $(p).hidden = p !== id;
   if (id === "pantalla-inicio") pintarInicio();
 }
 
 export function pintarInicio() {
+  if (modoSurface) return;
   const e = estado.leer();
   $("txt-region").textContent = REGIONES[e.region] || "";
   const lider = e.lideres[e.region];
@@ -40,6 +43,22 @@ export function pintarInicio() {
   $("btn-repetir").hidden = !e.ultimoEvento;
   // La Cámara brilla mientras la región actual no tenga fotos.
   $("btn-camara").classList.toggle("brilla", e.despierta && fotos.cuenta(e.region) === 0);
+  // Final: el botón discreto muestra solo el siguiente paso; después del 09 aparece el Compendio.
+  const paso = siguientePasoFinal(e);
+  $("btn-paso-final").hidden = !paso;
+  if (paso) $("btn-paso-final").textContent = paso.texto;
+  $("btn-compendio").hidden = !e.usados.includes("AHORA_HEROES");
+}
+
+// El siguiente paso del final: aparece después del QR del castillo (o si el panel ya disparó alguno).
+export function siguientePasoFinal(e = estado.leer()) {
+  const hecho = (p) => e.usados.includes(p.id);
+  const empezado = e.desbloqueado.includes("ganon") || PASOS_FINAL.some(hecho);
+  if (!empezado) return null;
+  // El siguiente es el que va después del último hecho (si el panel se saltó alguno, no regresa).
+  let ultimo = -1;
+  PASOS_FINAL.forEach((p, k) => { if (hecho(p)) ultimo = k; });
+  return PASOS_FINAL[ultimo + 1] || null;
 }
 
 let avisoTimer = null;
@@ -73,26 +92,7 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
     gpsDelJuego();
   }
 
-  $("txt-personaje").textContent = ev.personaje || "";
-  $("txt-recordar").textContent = ev.recordar || "";
-  $("txt-recordar").hidden = !ev.recordar;
-  $("btn-continuar").hidden = true;
-  // Imagen del personaje mientras habla (si se cargó en este dispositivo).
-  const img = imagenes.urlDeAudio(ev.audio);
-  $("img-personaje").hidden = !img;
-  if (img) $("img-personaje").src = img;
-  $("pantalla-audio").classList.toggle("con-imagen", !!img);
-  mostrar("pantalla-audio");
-
-  if (ev.audio) {
-    $("ondas").classList.add("hablando");
-    try {
-      await reproducir(ev.audio);
-    } catch (err) {
-      aviso("No se pudo reproducir: " + err.message, 5000);
-    }
-    $("ondas").classList.remove("hablando");
-  }
+  await hablar(ev);
   if (turno !== eventoEnCurso) return; // otro evento tomó la pantalla
 
   // Al llegar a una región con líder (no en repeticiones), después de la voz se elige al líder.
@@ -108,6 +108,38 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
   } else {
     mostrar("pantalla-inicio");
   }
+}
+
+// Muestra la pantalla del personaje (nombre, imagen si está cargada, texto que recordar) y
+// reproduce su audio. Regresa cuando el audio termina.
+async function hablar({ personaje, audio, recordar }) {
+  $("txt-personaje").textContent = personaje || "";
+  $("txt-recordar").textContent = recordar || "";
+  $("txt-recordar").hidden = !recordar;
+  $("btn-continuar").hidden = true;
+  // Imagen del personaje mientras habla (si se cargó en este dispositivo).
+  const img = imagenes.urlDeAudio(audio);
+  $("img-personaje").hidden = !img;
+  if (img) $("img-personaje").src = img;
+  $("pantalla-audio").classList.toggle("con-imagen", !!img);
+  mostrar("pantalla-audio");
+
+  if (audio) {
+    $("ondas").classList.add("hablando");
+    try {
+      await reproducir(audio);
+    } catch (err) {
+      aviso("No se pudo reproducir: " + err.message, 5000);
+    }
+    $("ondas").classList.remove("hablando");
+  }
+}
+
+// ---------- Compendio ----------
+export function verCompendio() {
+  detener();
+  mostrar("pantalla-compendio");
+  abrirCompendio();
 }
 
 // ---------- Líder ----------
@@ -237,11 +269,15 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- Arranque ----------
-function arrancarPiedra() {
+function siAndroidBloquea() {
   siBloqueado((reintentar) => {
     $("tocar-audio").hidden = false;
     $("btn-tocar-audio").onclick = () => { $("tocar-audio").hidden = true; reintentar(); };
   });
+}
+
+function arrancarPiedra() {
+  siAndroidBloquea();
 
   $("btn-despertar").addEventListener("click", () => {
     estado.cambiar({ despierta: true });
@@ -280,6 +316,14 @@ function arrancarPiedra() {
   $("btn-sensor").addEventListener("click", () => abrirSensor());
   $("btn-sensor-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
 
+  // Final y Compendio.
+  presionLarga($("btn-paso-final"), 1000, () => {
+    const paso = siguientePasoFinal();
+    if (paso) ejecutarEvento(paso.id);
+  });
+  prepararCompendio({ alSalir: () => mostrar("pantalla-inicio") });
+  $("btn-compendio").addEventListener("click", verCompendio);
+
   presionLarga($("zona-secreta"), 3000, () => abrirPanel());
 
   gpsDelJuego();
@@ -291,12 +335,47 @@ function arrancarPiedra() {
   }
 }
 
+// ---------- Modo Surface ----------
+// Solo el inicio en el Establo: botón grande → narrador (10) y princesa (01) → pausa mientras abren
+// el baúl → otro toque → narrador del Código del Héroe (11) → la Piedra los espera (en el celular).
+let pasoSurface = "inicio";
+
+export function pintarSurface(paso = pasoSurface) {
+  pasoSurface = paso;
+  const textos = { inicio: "Comenzar", pausa: "El Código del Héroe" };
+  $("btn-surface").hidden = paso === "fin";
+  $("surface-fin").hidden = paso !== "fin";
+  $("txt-surface-boton").textContent = textos[paso] || "";
+  $("txt-surface-leyenda").textContent = paso === "fin" ? "La Piedra Sheikah los espera" : "";
+  mostrar("pantalla-surface");
+}
+
+// parte: "inicio" (10 → 01) o "codigo" (11). La puede disparar también el panel.
+export async function reproducirSurface(parte) {
+  const turno = ++eventoEnCurso;
+  detener();
+  const lista = SURFACE[parte];
+  for (let k = 0; k < lista.length; k++) {
+    if (k > 0) await new Promise((ok) => setTimeout(ok, 900));
+    if (turno !== eventoEnCurso) return;
+    await hablar(lista[k]);
+    if (turno !== eventoEnCurso) return;
+  }
+  pintarSurface(parte === "inicio" ? "pausa" : "fin");
+}
+
 function arrancarSurface() {
   document.title = "Piedra Sheikah — Surface";
-  mostrar("pantalla-dormida");
-  document.querySelector("#pantalla-dormida .leyenda").textContent = "Modo Surface: llega en la etapa 5";
-  $("btn-despertar").disabled = true;
+  document.body.classList.add("modo-surface");
+  siAndroidBloquea();
+  $("btn-surface").addEventListener("click", () => {
+    // Pantalla completa al empezar (en la Surface no hay app instalada que lo haga sola).
+    try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
+    mantenerPantallaEncendida();
+    reproducirSurface(pasoSurface === "pausa" ? "codigo" : "inicio");
+  });
   presionLarga($("zona-secreta"), 3000, () => abrirPanel());
+  pintarSurface("inicio");
 }
 
 // ---------- Utilidades ----------
@@ -336,7 +415,7 @@ async function mantenerPantallaEncendida() {
   } catch { /* sin permiso: no pasa nada */ }
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && estado.leer().despierta) mantenerPantallaEncendida();
+  if (document.visibilityState === "visible" && (modoSurface || estado.leer().despierta)) mantenerPantallaEncendida();
 });
 
 // Pide que Android no borre la caché si falta espacio. Chrome decide solo, sin preguntar:
@@ -371,7 +450,7 @@ async function registrarSW() {
   }
 }
 
-const modoSurface = new URLSearchParams(location.search).get("modo") === "surface";
+export const modoSurface = new URLSearchParams(location.search).get("modo") === "surface";
 imagenes.preparar();
 registrarSW();
 pedirAlmacenamientoFijo();

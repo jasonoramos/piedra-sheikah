@@ -9,7 +9,7 @@ export const PERSONAJES = [
   { clave: "arbol_deku", nombre: "Gran Árbol Deku", donde: "Celular · 13" },
   { clave: "monje", nombre: "El Monje", donde: "Celular · 14, 15" },
   { clave: "ganon", nombre: "Ganon", donde: "Celular · 06, 07" },
-  { clave: "princesa", nombre: "Princesa", donde: "Surface · 01, 08, 09" },
+  { clave: "princesa", nombre: "Princesa", donde: "Surface · 01 · Celular · 08, 09" },
   { clave: "narrador", nombre: "Narrador (opcional)", donde: "Surface · 10, 11" },
 ];
 

@@ -2,7 +2,7 @@
 import { EVENTOS, REGIONES, REGIONES_CON_LIDER, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
-import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor, presentarLider, asignarLider, pintarInicio } from "./app.js";
+import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor, presentarLider, asignarLider, pintarInicio, modoSurface, reproducirSurface, pintarSurface, verCompendio } from "./app.js";
 import * as fotos from "./fotos.js";
 import * as imagenes from "./imagenes.js";
 import * as gps from "./gps.js";
@@ -21,6 +21,7 @@ export function abrirPanel() {
   pintarFotos();
   pintarImagenes();
   revisar();
+  if (modoSurface) return; // en la Surface no hay Sensor
   encenderGPSPanel();
   ticSensor = setInterval(pintarSensor, 1000);
 }
@@ -134,6 +135,7 @@ function prepararPanel() {
   };
   // Fotos.
   $("btn-exportar").onclick = exportar;
+  $("btn-ver-compendio").onclick = () => { cerrarPanel(); verCompendio(); };
   $("btn-borrar-fotos").onclick = async () => {
     if (!fotos.total()) return;
     if (!confirm("¿Borrar TODAS las fotos (" + fotos.total() + ")? No se pueden recuperar.")) return;
@@ -174,8 +176,29 @@ function prepararPanel() {
     la.appendChild(b);
   }
 
+  // Modo Surface: el enlace lleva al modo Piedra.
+  if (modoSurface) {
+    $("p-cambiar-modo").textContent = "Abrir modo Piedra (celular)";
+    $("p-cambiar-modo").href = "./";
+  }
+
   // Disparar cualquier evento a mano (por si un QR falla).
   const le = $("p-eventos");
+  if (modoSurface) {
+    const acciones = [
+      ["Inicio: narrador y princesa (10 → 01)", () => reproducirSurface("inicio")],
+      ["Código del Héroe: narrador (11)", () => reproducirSurface("codigo")],
+      ["Volver a la pantalla con el botón Comenzar", () => { detener(); pintarSurface("inicio"); }],
+      ["Ir a la pausa (botón El Código del Héroe)", () => { detener(); pintarSurface("pausa"); }],
+    ];
+    for (const [texto, fn] of acciones) {
+      const b = document.createElement("button");
+      b.textContent = texto;
+      b.onclick = () => { cerrarPanel(); fn(); };
+      le.appendChild(b);
+    }
+    return;
+  }
   for (const [id, ev] of Object.entries(EVENTOS)) {
     const b = document.createElement("button");
     const como = [ev.qr && "QR " + ev.qr, ev.runas && "runas " + ev.runas].filter(Boolean).join(" · ");
@@ -252,7 +275,7 @@ function pintarAvance(e) {
   }
   if (nFotos) avisos.push("⚠ Hay " + (nFotos === 1 ? "1 foto guardada" : nFotos + " fotos guardadas") + ". Antes del evento, bórralas en «Fotos de la Cámara».");
   if (!e.heroes.length) avisos.push("⚠ Faltan los nombres de los héroes (sin ellos no hay líder).");
-  av.className = "avance " + (avisos.length ? "con-avance" : "limpio");
+  av.className = "avance solo-piedra " + (avisos.length ? "con-avance" : "limpio");
   av.textContent = avisos.length ? avisos.join("\n") : "✓ Juego limpio: listo para empezar (" + e.heroes.length + " héroes).";
 }
 
@@ -418,7 +441,7 @@ function pintarRegistro() {
 const hace = (t) => Math.round((Date.now() - t) / 1000) + " s";
 
 async function pintarSensor() {
-  if ($("panel").hidden) return;
+  if ($("panel").hidden || modoSurface) return;
   const permiso = await gps.permiso();
   const textos = { granted: "Concedido ✓", prompt: "Todavía no se ha pedido", denied: "Negado", desconocido: "—" };
   pintar("p-permiso", textos[permiso] || permiso, permiso === "granted" ? true : permiso === "denied" ? false : undefined);
