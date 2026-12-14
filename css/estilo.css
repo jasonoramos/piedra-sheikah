@@ -379,4 +379,5 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .fila-imagen img, .fila-imagen .sin-imagen { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: var(--piedra); display: grid; place-items: center; color: var(--texto-tenue); }
 .fila-imagen .texto-imagen { flex: 1; line-height: 1.25; }
 .fila-imagen small { color: var(--texto-tenue); }
-.fila-imagen button { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--rojo); color: var(--rojo); }
+.fila-imagen button.elegir { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--cian-tenue); color: inherit; font-size: 0.85em; white-space: nowrap; }
+.fila-imagen button:not(.elegir) { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--rojo); color: var(--rojo); }

@@ -298,6 +298,27 @@ function pintarImagenes() {
     fila.innerHTML = (url ? `<img src="${url}" alt="">` : `<span class="sin-imagen">—</span>`) +
       `<span class="texto-imagen"><b>${p.nombre}</b><br><small>${p.clave} · ${p.donde}</small></span>` +
       `<span class="${url ? "ok" : "mal"}">${url ? "✓" : "Falta"}</span>`;
+    // Elegir a mano, sin depender del nombre del archivo (WhatsApp lo cambia).
+    const entrada = document.createElement("input");
+    entrada.type = "file";
+    entrada.accept = "image/*";
+    entrada.hidden = true;
+    entrada.onchange = async () => {
+      const f = entrada.files[0];
+      entrada.value = "";
+      if (!f) return;
+      try {
+        await imagenes.guardarComo(f, p.clave);
+        pintarImagenes();
+      } catch {
+        alert("No se pudo cargar esa imagen para " + p.nombre + ".");
+      }
+    };
+    const elegir = document.createElement("button");
+    elegir.className = "elegir";
+    elegir.textContent = url ? "Cambiar" : "Elegir imagen";
+    elegir.onclick = () => entrada.click();
+    fila.append(entrada, elegir);
     if (url) {
       const quitar = document.createElement("button");
       quitar.textContent = "✕";

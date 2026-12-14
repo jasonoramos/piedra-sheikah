@@ -95,15 +95,22 @@ export async function cargarArchivos(archivos) {
     const clave = claveDeArchivo(f.name);
     if (!clave || !f.type.startsWith("image/")) { ignorados.push(f.name); continue; }
     try {
-      const blob = await reducir(f);
-      await operar("readwrite", (s) => s.put(blob, clave));
-      ponerURL(clave, blob);
+      await guardarComo(f, clave);
       guardadas.push(clave);
     } catch {
       ignorados.push(f.name);
     }
   }
   return { guardadas, ignorados };
+}
+
+// Guarda un archivo como la imagen de un personaje, sin importar su nombre.
+export async function guardarComo(archivo, clave) {
+  if (!PERSONAJES.some((p) => p.clave === clave)) throw new Error("personaje desconocido");
+  if (archivo.type && !archivo.type.startsWith("image/")) throw new Error("no es imagen");
+  const blob = await reducir(archivo);
+  await operar("readwrite", (s) => s.put(blob, clave));
+  ponerURL(clave, blob);
 }
 
 export async function quitar(clave) {
