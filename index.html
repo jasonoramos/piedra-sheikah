@@ -80,6 +80,42 @@
     </nav>
   </section>
 
+  <!-- 7. Líder: ruleta de runas mientras suena el audio 03, luego el nombre -->
+  <section id="pantalla-lider" class="pantalla" hidden>
+    <div class="lider-titulo">Líder de</div>
+    <div class="lider-region" id="lider-region"></div>
+    <div class="ruleta">
+      <div class="ruleta-aro" id="ruleta-aro"></div>
+      <div class="ruleta-centro" id="ruleta-centro"></div>
+      <div class="lider-nombre" id="lider-nombre"></div>
+    </div>
+    <button id="btn-lider-continuar" class="boton" hidden>Continuar</button>
+  </section>
+
+  <!-- 8. Cámara Sheikah -->
+  <section id="pantalla-camara" class="pantalla" hidden>
+    <video id="video-camara" playsinline muted></video>
+    <div class="camara-arriba">
+      <button id="btn-region-antes" class="flecha" aria-label="Región anterior">‹</button>
+      <div class="camara-info">
+        <div id="camara-region" class="camara-region"></div>
+        <div id="camara-cuenta" class="camara-cuenta"></div>
+      </div>
+      <button id="btn-region-despues" class="flecha" aria-label="Región siguiente">›</button>
+    </div>
+    <div id="cuenta-atras" class="cuenta-atras" hidden></div>
+    <img id="camara-mini" class="camara-mini" alt="" hidden>
+    <div class="camara-abajo">
+      <button id="btn-camara-volver" class="herramienta"><span class="icono">←</span>Volver</button>
+      <button id="btn-disparo" class="disparo" aria-label="Tomar foto"><span></span></button>
+      <div class="camara-opciones">
+        <button id="btn-voltear" class="herramienta"><span class="icono">⟲</span>Voltear</button>
+        <button id="btn-temporizador" class="herramienta"><span class="icono">◷</span>3 s</button>
+      </div>
+    </div>
+    <div id="destello" class="destello" hidden></div>
+  </section>
+
   <!-- Aviso breve -->
   <div id="aviso" class="aviso" hidden></div>
 
@@ -127,6 +163,21 @@
         <dt>Códigos usados</dt><dd id="p-usados">—</dd>
         <dt>Lector de QR</dt><dd id="p-lector">—</dd>
       </dl>
+
+      <h3>Héroes y líderes</h3>
+      <p class="nota">Un nombre por renglón. Solo se guardan en este celular. "Reiniciar el juego" los conserva.</p>
+      <textarea id="p-heroes" class="heroes" rows="6" autocomplete="off" autocapitalize="words" spellcheck="false"></textarea>
+      <button class="boton secundario" id="btn-guardar-heroes">Guardar nombres</button>
+      <div id="p-lideres" class="lideres"></div>
+
+      <h3>Fotos de la Cámara</h3>
+      <dl class="datos">
+        <dt>Fotos guardadas</dt><dd id="p-total-fotos">—</dd>
+      </dl>
+      <div id="p-fotos" class="fotos"></div>
+      <button class="boton" id="btn-exportar">Exportar fotos</button>
+      <p class="nota">Descarga un ZIP con todas las fotos en orden y compendio.json a la carpeta Descargas del celular.</p>
+      <button class="boton peligro" id="btn-borrar-fotos">Borrar todas las fotos</button>
 
       <h3>Sensor del desierto</h3>
       <dl class="datos">

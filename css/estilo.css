@@ -291,3 +291,70 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .registro th, .registro td { padding: 4px 6px; text-align: right; white-space: nowrap; }
 .registro th { position: sticky; top: 0; background: var(--piedra); color: var(--texto-tenue); font-weight: 600; }
 .registro tr:nth-child(even) td { background: rgba(28, 53, 80, 0.4); }
+
+/* ---------- Líder ---------- */
+#pantalla-lider { gap: 14px; }
+.lider-titulo { font-family: "Cinzel"; letter-spacing: 0.3em; text-transform: uppercase; color: var(--texto-tenue); font-size: 0.85rem; }
+.lider-region { font-family: "Cinzel"; font-weight: 700; font-size: 1.5rem; letter-spacing: 0.1em; color: var(--cian); text-shadow: 0 0 14px var(--cian-tenue); text-align: center; }
+.ruleta { position: relative; width: 76vmin; height: 76vmin; display: grid; place-items: center; }
+.ruleta-aro { position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--cian-tenue); animation: girar 2.4s linear infinite; }
+.runa-aro {
+  position: absolute; left: 50%; top: 50%; width: 13%; aspect-ratio: 0.8; color: var(--cian);
+  transform: translate(-50%, -50%) rotate(calc(var(--i) * 45deg)) translateY(-36vmin) rotate(calc(var(--i) * -45deg));
+  filter: drop-shadow(0 0 6px var(--cian-tenue));
+}
+.runa-aro svg, .ruleta-centro svg { width: 100%; height: 100%; }
+.ruleta-centro { width: 34%; aspect-ratio: 0.8; color: var(--naranja); filter: drop-shadow(0 0 14px var(--naranja)); transition: opacity 0.4s, transform 0.4s; }
+.lider-nombre {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 0 12%;
+  font-family: "Cinzel"; font-weight: 700; font-size: clamp(1.8rem, 11vmin, 3.4rem); text-align: center; line-height: 1.1;
+  color: #fff3e0; text-shadow: 0 0 18px var(--naranja), 0 0 40px var(--naranja);
+  opacity: 0; transform: scale(0.6); transition: opacity 0.6s, transform 0.6s cubic-bezier(.2,1.4,.4,1);
+}
+#pantalla-lider.revelado .ruleta-aro { animation-duration: 14s; border-color: var(--naranja); box-shadow: 0 0 50px rgba(255, 150, 60, 0.4); }
+#pantalla-lider.revelado .ruleta-centro { opacity: 0; transform: scale(0.3); }
+#pantalla-lider.revelado .lider-nombre { opacity: 1; transform: scale(1); }
+
+/* ---------- Cámara ---------- */
+#pantalla-camara { padding: 0; background: #000; justify-content: space-between; }
+#video-camara { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#video-camara.espejo { transform: scaleX(-1); }
+.camara-arriba, .camara-abajo { position: relative; z-index: 2; width: 100%; display: flex; align-items: center; justify-content: space-between; }
+.camara-arriba { padding: max(18px, env(safe-area-inset-top)) 10px 10px; background: linear-gradient(rgba(5,10,16,0.8), transparent); }
+.camara-abajo { padding: 16px 12px max(22px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(5,10,16,0.85)); }
+.camara-info { text-align: center; }
+.camara-region { font-family: "Cinzel"; font-weight: 700; color: var(--cian); letter-spacing: 0.08em; text-shadow: 0 0 10px #000; }
+.camara-cuenta { font-family: system-ui, sans-serif; font-size: 0.8rem; color: var(--texto); }
+.flecha { width: 48px; height: 48px; font-size: 2rem; color: var(--cian); border-radius: 50%; border: 1px solid var(--cian-tenue); background: rgba(19, 38, 58, 0.6); }
+.flecha:disabled { opacity: 0.2; }
+.camara-abajo .herramienta { flex: none; width: 76px; }
+.camara-opciones { display: flex; flex-direction: column; gap: 8px; }
+#btn-temporizador.activo { border-color: var(--naranja); color: var(--naranja); }
+.disparo { width: 86px; height: 86px; border-radius: 50%; border: 4px solid var(--cian); display: grid; place-items: center; box-shadow: 0 0 24px var(--cian-tenue); }
+.disparo span { width: 64px; height: 64px; border-radius: 50%; background: var(--naranja); box-shadow: 0 0 18px var(--naranja); }
+.disparo:active span { transform: scale(0.9); }
+.disparo:disabled { opacity: 0.3; }
+.cuenta-atras { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-family: "Cinzel"; font-weight: 700; font-size: 40vmin; color: #fff3e0; text-shadow: 0 0 30px var(--naranja); pointer-events: none; }
+.cuenta-atras[hidden] { display: none; }
+.camara-mini { position: absolute; z-index: 2; right: 14px; top: calc(max(18px, env(safe-area-inset-top)) + 70px); width: 70px; height: 92px; object-fit: cover; border: 2px solid var(--cian); border-radius: 8px; box-shadow: 0 0 12px var(--cian-tenue); }
+.camara-mini[hidden] { display: none; }
+.destello { position: absolute; inset: 0; z-index: 4; background: #e9fbff; pointer-events: none; }
+.destello[hidden] { display: none; }
+/* La Cámara brilla en naranja mientras la región no tenga fotos. */
+.herramienta.brilla { border-color: var(--naranja); animation: brillo 1.6s ease-in-out infinite; }
+.herramienta.brilla .icono { color: var(--naranja); }
+@keyframes brillo { 50% { box-shadow: 0 0 22px rgba(255, 150, 60, 0.7); } }
+
+/* ---------- Panel: héroes, líderes y fotos ---------- */
+.avance { white-space: pre-line; }
+.heroes { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--cian-tenue); background: var(--piedra); color: var(--texto); font-size: 16px; font-family: system-ui, sans-serif; resize: vertical; }
+.lideres { display: grid; gap: 6px; margin-top: 10px; }
+.fila-lider { display: flex; align-items: center; gap: 8px; }
+.fila-lider span { flex: 1; }
+.fila-lider button, .fila-lider select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--cian-tenue); background: var(--piedra); color: var(--texto); font-size: 14px; font-family: system-ui, sans-serif; }
+.fila-lider button:disabled, .fila-lider select:disabled { opacity: 0.4; }
+.rejilla-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+.foto { position: relative; }
+.foto img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 6px; display: block; }
+.foto span { position: absolute; left: 4px; bottom: 4px; font-size: 12px; background: rgba(0,0,0,0.6); padding: 1px 4px; border-radius: 4px; }
+.foto button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,0.7); color: var(--rojo); border: 1px solid var(--rojo); font-size: 14px; }

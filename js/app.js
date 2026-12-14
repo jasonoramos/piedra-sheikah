@@ -1,5 +1,5 @@
 // Piedra Sheikah: pantallas y flujo principal.
-import { EVENTOS, REGIONES, eventoDeQR } from "./eventos.js";
+import { EVENTOS, REGIONES, REGIONES_CON_LIDER, AUDIO_LIDER, eventoDeQR } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener, siBloqueado } from "./audio.js";
 import { abrirPanel } from "./admin.js";
@@ -7,9 +7,12 @@ import { abrirEscaner, cerrarEscaner, alternarLuz } from "./escaner.js";
 import { prepararTeclado, limpiarTeclado } from "./teclado.js";
 import { prepararSensor, iniciarSensor, cerrarSensor, forzarHallazgo } from "./sensor.js";
 import * as gps from "./gps.js";
+import { elegirLider, prepararRuleta, girarRuleta, detenerRuleta, revelarLider } from "./lider.js";
+import { prepararCamara, abrirCamara, cerrarCamara } from "./camara.js";
+import * as fotos from "./fotos.js";
 
 const $ = (id) => document.getElementById(id);
-const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor"];
+const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor", "pantalla-lider", "pantalla-camara"];
 
 export const VERSION = self.APP_VERSION;
 export let registroSW = null;
@@ -20,18 +23,22 @@ export function mostrar(id) {
   if (actual === "pantalla-escaner" && id !== actual) { cerrarEscaner(); $("aviso").hidden = true; }
   if (actual === "pantalla-teclado" && id !== actual) limpiarTeclado();
   if (actual === "pantalla-sensor" && id !== actual) cerrarSensor();
+  if (actual === "pantalla-lider" && id !== actual) { detenerRuleta(); detener(); }
+  if (actual === "pantalla-camara" && id !== actual) cerrarCamara();
   actual = id;
   for (const p of PANTALLAS) $(p).hidden = p !== id;
   if (id === "pantalla-inicio") pintarInicio();
 }
 
-function pintarInicio() {
+export function pintarInicio() {
   const e = estado.leer();
   $("txt-region").textContent = REGIONES[e.region] || "";
   const lider = e.lideres[e.region];
   $("txt-lider").textContent = lider ? "Líder: " + lider : "";
   $("btn-sensor").hidden = !e.desbloqueado.includes("sensor") || e.cofreEncontrado;
   $("btn-repetir").hidden = !e.ultimoEvento;
+  // La Cámara brilla mientras la región actual no tenga fotos.
+  $("btn-camara").classList.toggle("brilla", e.despierta && fotos.cuenta(regionFoto()) === 0);
 }
 
 let avisoTimer = null;
@@ -59,7 +66,7 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
   if (!repetir) {
     const usados = estado.leer().usados;
     const cambios = { ultimoEvento: id, usados: yaUsado ? usados : [...usados, id] };
-    if (ev.region) cambios.region = ev.region;
+    if (ev.region) { cambios.region = ev.region; cambios.regionFoto = null; }
     estado.cambiar(cambios);
     if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
     gpsDelJuego();
@@ -82,13 +89,70 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
   }
   if (turno !== eventoEnCurso) return; // otro evento tomó la pantalla
 
+  // Al llegar a una región con líder (no en repeticiones), después de la voz se elige al líder.
+  const e = estado.leer();
+  const conLider = !repetir && REGIONES_CON_LIDER.includes(ev.region) && !e.lideres[ev.region] && e.heroes.length > 0;
+
   // Si hay algo que recordar, se queda en pantalla hasta que toquen Continuar.
   if (ev.recordar) {
+    liderPendiente = conLider ? ev.region : null;
     $("btn-continuar").hidden = false;
+  } else if (conLider) {
+    presentarLider(ev.region);
   } else {
     mostrar("pantalla-inicio");
   }
-  // Etapa 4: aquí se elige al líder cuando ev.region y no es repetición.
+}
+
+// ---------- Líder ----------
+let liderPendiente = null;
+
+// Elige al líder de la región y lo presenta con la ruleta y el audio 03.
+// otro: el panel pide otro líder (el anterior regresa a la lista y no vuelve a salir).
+export async function presentarLider(region, { otro = false } = {}) {
+  const e = estado.leer();
+  if (!e.heroes.length) return;
+  let heroes = e.heroes, ronda = e.rondaLideres, ultimo = e.ultimoLider;
+  const anterior = e.lideres[region];
+  if (otro && anterior) {
+    ronda = ronda.filter((h) => h !== anterior);
+    if (heroes.length > 1) heroes = heroes.filter((h) => h !== anterior);
+    ultimo = anterior;
+  }
+  const r = elegirLider(heroes, ronda, ultimo);
+  estado.cambiar({ lideres: { ...e.lideres, [region]: r.elegido }, rondaLideres: r.ronda, ultimoLider: r.elegido });
+
+  const turno = ++eventoEnCurso;
+  detener();
+  mostrar("pantalla-lider");
+  girarRuleta(REGIONES[region] || region);
+  const inicio = Date.now();
+  try { await reproducir(AUDIO_LIDER); } catch {}
+  const falta = 3000 - (Date.now() - inicio); // la ruleta gira al menos 3 s
+  if (falta > 0) await new Promise((ok) => setTimeout(ok, falta));
+  if (turno !== eventoEnCurso || actual !== "pantalla-lider") return;
+  revelarLider(r.elegido);
+}
+
+// El panel asigna un líder a mano.
+export function asignarLider(region, nombre) {
+  const e = estado.leer();
+  const anterior = e.lideres[region];
+  const ronda = e.rondaLideres.filter((h) => h !== anterior && h !== nombre);
+  estado.cambiar({ lideres: { ...e.lideres, [region]: nombre }, rondaLideres: [...ronda, nombre], ultimoLider: nombre });
+  pintarInicio();
+}
+
+// ---------- Cámara ----------
+export function regionFoto() {
+  const e = estado.leer();
+  return e.regionFoto || e.region;
+}
+
+function abrirLaCamara() {
+  detener();
+  mostrar("pantalla-camara");
+  abrirCamara(regionFoto());
 }
 
 // ---------- Escáner y runas ----------
@@ -168,7 +232,7 @@ function alHallarCofre({ simulado }) {
 
 // Si la app se va al fondo con la cámara abierta, se apaga la cámara.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && actual === "pantalla-escaner") mostrar("pantalla-inicio");
+  if (document.visibilityState === "hidden" && (actual === "pantalla-escaner" || actual === "pantalla-camara")) mostrar("pantalla-inicio");
 });
 
 // ---------- Arranque ----------
@@ -184,7 +248,14 @@ function arrancarPiedra() {
     ejecutarEvento("DESPERTAR");
   });
 
-  $("btn-continuar").addEventListener("click", () => { detener(); mostrar("pantalla-inicio"); });
+  $("btn-continuar").addEventListener("click", () => {
+    detener();
+    const region = liderPendiente;
+    liderPendiente = null;
+    if (region) presentarLider(region); else mostrar("pantalla-inicio");
+  });
+  prepararRuleta();
+  $("btn-lider-continuar").addEventListener("click", () => mostrar("pantalla-inicio"));
   $("btn-repetir").addEventListener("click", () => {
     const id = estado.leer().ultimoEvento;
     if (id) ejecutarEvento(id, { repetir: true });
@@ -197,7 +268,14 @@ function arrancarPiedra() {
   prepararTeclado((id) => ejecutarEvento(id));
   $("btn-runas").addEventListener("click", abrirRunas);
   $("btn-teclado-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
-  $("btn-camara").addEventListener("click", () => aviso("La Cámara Sheikah llega en la etapa 4."));
+  prepararCamara({
+    alCambiarRegion: (r) => estado.cambiar({ regionFoto: r }),
+    alAvisar: aviso,
+    alGuardar: () => {},
+  });
+  $("btn-camara").addEventListener("click", abrirLaCamara);
+  $("btn-camara-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
+  fotos.preparar().then(() => { if (actual === "pantalla-inicio") pintarInicio(); });
   prepararSensor({ alHallar: alHallarCofre, alAvisar: aviso });
   $("btn-sensor").addEventListener("click", () => abrirSensor());
   $("btn-sensor-volver").addEventListener("click", () => mostrar("pantalla-inicio"));

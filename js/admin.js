@@ -1,8 +1,9 @@
 // Panel secreto de adultos: versión, estado del modo avión, pruebas de audio y eventos, Sensor, reinicio.
-import { EVENTOS, REGIONES, TODOS_LOS_AUDIOS } from "./eventos.js";
+import { EVENTOS, REGIONES, REGIONES_CON_LIDER, TODOS_LOS_AUDIOS } from "./eventos.js";
 import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
-import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor } from "./app.js";
+import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor, presentarLider, asignarLider, pintarInicio } from "./app.js";
+import * as fotos from "./fotos.js";
 import * as gps from "./gps.js";
 import { motorQR } from "./escaner.js";
 
@@ -15,6 +16,8 @@ export function abrirPanel() {
   if (!listo) prepararPanel();
   $("panel").hidden = false;
   pintarNiveles();
+  pintarHeroes();
+  pintarFotos();
   revisar();
   encenderGPSPanel();
   ticSensor = setInterval(pintarSensor, 1000);
@@ -25,6 +28,7 @@ function cerrarPanel() {
   clearInterval(ticSensor);
   gps.soltar("panel");
   $("panel").hidden = true;
+  pintarInicio();
 }
 
 // Con el panel abierto el GPS se enciende para ver la distancia en vivo, pero solo si ya hay
@@ -104,6 +108,26 @@ function prepararPanel() {
   $("btn-suavizado-fabrica").onclick = () => {
     gps.guardarAjustes({ suavizado: { ...gps.SUAVIZADO_FABRICA } });
     pintarNiveles();
+  };
+  // Héroes y líderes.
+  $("btn-guardar-heroes").onclick = () => {
+    const nombres = [...new Set($("p-heroes").value.split("\n").map((n) => n.trim()).filter(Boolean))];
+    estado.cambiar({ heroes: nombres });
+    pintarHeroes();
+    pintarInicio();
+    revisar();
+    alert(nombres.length === 1 ? "1 nombre guardado." : nombres.length + " nombres guardados.");
+  };
+  // Fotos.
+  $("btn-exportar").onclick = exportar;
+  $("btn-borrar-fotos").onclick = async () => {
+    if (!fotos.total()) return;
+    if (!confirm("¿Borrar TODAS las fotos (" + fotos.total() + ")? No se pueden recuperar.")) return;
+    if (!confirm("¿Seguro? Si ya las exportaste, la copia en Descargas no se borra.")) return;
+    await fotos.borrarTodas();
+    pintarFotos();
+    pintarInicio();
+    revisar();
   };
   $("btn-borrar-registro").onclick = () => { gps.registro.length = 0; pintarSensor(); };
   $("btn-reactivar-sensor").onclick = () => {
@@ -201,16 +225,113 @@ async function revisar() {
 // Aviso arriba del panel: si el juego tiene avance guardado, hay que reiniciar antes del evento.
 function pintarAvance(e) {
   const av = $("p-avance");
-  const hay = e.despierta || e.usados.length || e.cofreEncontrado || e.desbloqueado.length;
-  av.className = "avance " + (hay ? "con-avance" : "limpio");
+  const nLideres = Object.keys(e.lideres).length;
+  const hay = e.despierta || e.usados.length || e.cofreEncontrado || e.desbloqueado.length || nLideres;
+  const nFotos = fotos.total();
+  const avisos = [];
   if (hay) {
     const n = e.usados.length;
     const partes = [n === 1 ? "1 código usado" : n + " códigos usados", "región: " + (REGIONES[e.region] || e.region)];
+    if (nLideres) partes.push(nLideres === 1 ? "1 líder" : nLideres + " líderes");
     if (e.cofreEncontrado) partes.push("cofre encontrado");
-    av.textContent = "⚠ Hay avance guardado: " + partes.join(" · ") + ". Antes del evento, toca «Reiniciar el juego» (abajo).";
-  } else {
-    av.textContent = "✓ Juego limpio: listo para empezar.";
+    avisos.push("⚠ Hay avance guardado: " + partes.join(" · ") + ". Antes del evento, toca «Reiniciar el juego» (abajo).");
   }
+  if (nFotos) avisos.push("⚠ Hay " + (nFotos === 1 ? "1 foto guardada" : nFotos + " fotos guardadas") + ". Antes del evento, bórralas en «Fotos de la Cámara».");
+  if (!e.heroes.length) avisos.push("⚠ Faltan los nombres de los héroes (sin ellos no hay líder).");
+  av.className = "avance " + (avisos.length ? "con-avance" : "limpio");
+  av.textContent = avisos.length ? avisos.join("\n") : "✓ Juego limpio: listo para empezar (" + e.heroes.length + " héroes).";
+}
+
+// ---------- Héroes y líderes ----------
+function pintarHeroes() {
+  const e = estado.leer();
+  $("p-heroes").value = e.heroes.join("\n");
+  const caja = $("p-lideres");
+  caja.innerHTML = "";
+  for (const region of REGIONES_CON_LIDER) {
+    const fila = document.createElement("div");
+    fila.className = "fila-lider";
+    const nombre = document.createElement("span");
+    nombre.innerHTML = `<b>${REGIONES[region]}</b>: ${e.lideres[region] ? escapar(e.lideres[region]) : "—"}`;
+    const ruleta = document.createElement("button");
+    ruleta.textContent = e.lideres[region] ? "Otro ↻" : "Elegir ↻";
+    ruleta.disabled = !e.heroes.length;
+    ruleta.onclick = () => { cerrarPanel(); presentarLider(region, { otro: true }); };
+    const sel = document.createElement("select");
+    sel.innerHTML = `<option value="">A mano…</option>` + e.heroes.map((h) => `<option>${escapar(h)}</option>`).join("");
+    sel.disabled = !e.heroes.length;
+    sel.onchange = () => {
+      if (!sel.value) return;
+      asignarLider(region, sel.value);
+      pintarHeroes();
+      revisar();
+    };
+    fila.append(nombre, ruleta, sel);
+    caja.appendChild(fila);
+  }
+}
+
+const escapar = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- Fotos ----------
+let urlsFotos = [];
+async function pintarFotos() {
+  const todas = await fotos.listar();
+  for (const u of urlsFotos) URL.revokeObjectURL(u);
+  urlsFotos = [];
+  pintar("p-total-fotos", String(todas.length));
+  const caja = $("p-fotos");
+  caja.innerHTML = "";
+  for (const region of fotos.ORDEN_FOTOS) {
+    const deRegion = todas.filter((f) => f.region === region);
+    if (!deRegion.length) continue;
+    const h = document.createElement("h4");
+    h.textContent = `${REGIONES[region]} (${deRegion.length})`;
+    const rejilla = document.createElement("div");
+    rejilla.className = "rejilla-fotos";
+    for (const f of deRegion) {
+      const url = URL.createObjectURL(f.blob);
+      urlsFotos.push(url);
+      const celda = document.createElement("div");
+      celda.className = "foto";
+      celda.innerHTML = `<img src="${url}" alt=""><span>${new Date(f.t).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hour12: false })}</span>`;
+      const borrar = document.createElement("button");
+      borrar.textContent = "✕";
+      borrar.setAttribute("aria-label", "Borrar foto");
+      borrar.onclick = async () => {
+        if (!confirm("¿Borrar esta foto de " + REGIONES[region] + "?")) return;
+        await fotos.borrar(f.id);
+        pintarFotos();
+        pintarInicio();
+        revisar();
+      };
+      celda.appendChild(borrar);
+      rejilla.appendChild(celda);
+    }
+    caja.append(h, rejilla);
+  }
+}
+
+async function exportar() {
+  const b = $("btn-exportar");
+  if (!fotos.total() && !(await fotos.listar()).length) { alert("Todavía no hay fotos."); return; }
+  b.disabled = true;
+  b.textContent = "Preparando…";
+  try {
+    const { blob, cuantas } = await fotos.exportarZip(estado.leer().lideres);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "Compendio_de_los_Heroes.zip";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    alert(`Listo: ${cuantas} fotos en Compendio_de_los_Heroes.zip (${(blob.size / 1048576).toFixed(1)} MB), en la carpeta Descargas.`);
+  } catch (e) {
+    alert("No se pudo exportar: " + e.message);
+  }
+  b.disabled = false;
+  b.textContent = "Exportar fotos";
 }
 
 // ---------- Sensor ----------

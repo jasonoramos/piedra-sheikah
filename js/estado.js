@@ -9,8 +9,11 @@ function inicial() {
     cofreEncontrado: false, // el Sensor ya llegó al cofre del desierto: se esconde
     ultimoEvento: null,    // para el botón Repetir
     usados: [],            // eventos ya disparados: si se repiten, solo suena su audio
-    heroes: [],            // nombres (etapa 4)
-    lideres: {},           // región → nombre (etapa 4)
+    heroes: [],            // nombres (se escriben en el panel; solo viven en el celular)
+    lideres: {},           // región → nombre
+    rondaLideres: [],      // quiénes ya fueron líderes en esta vuelta
+    ultimoLider: null,
+    regionFoto: null,      // región elegida a mano en la Cámara (p. ej. "final"); se borra al cambiar de región
   };
 }
 
