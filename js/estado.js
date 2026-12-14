@@ -13,7 +13,6 @@ function inicial() {
     lideres: {},           // región → nombre
     rondaLideres: [],      // quiénes ya fueron líderes en esta vuelta
     ultimoLider: null,
-    regionFoto: null,      // región elegida a mano en la Cámara (p. ej. "final"); se borra al cambiar de región
   };
 }
 

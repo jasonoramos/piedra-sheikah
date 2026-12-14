@@ -10,6 +10,7 @@ import * as gps from "./gps.js";
 import { elegirLider, prepararRuleta, girarRuleta, detenerRuleta, revelarLider } from "./lider.js";
 import { prepararCamara, abrirCamara, cerrarCamara } from "./camara.js";
 import * as fotos from "./fotos.js";
+import * as imagenes from "./imagenes.js";
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor", "pantalla-lider", "pantalla-camara"];
@@ -38,7 +39,7 @@ export function pintarInicio() {
   $("btn-sensor").hidden = !e.desbloqueado.includes("sensor") || e.cofreEncontrado;
   $("btn-repetir").hidden = !e.ultimoEvento;
   // La Cámara brilla mientras la región actual no tenga fotos.
-  $("btn-camara").classList.toggle("brilla", e.despierta && fotos.cuenta(regionFoto()) === 0);
+  $("btn-camara").classList.toggle("brilla", e.despierta && fotos.cuenta(e.region) === 0);
 }
 
 let avisoTimer = null;
@@ -66,7 +67,7 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
   if (!repetir) {
     const usados = estado.leer().usados;
     const cambios = { ultimoEvento: id, usados: yaUsado ? usados : [...usados, id] };
-    if (ev.region) { cambios.region = ev.region; cambios.regionFoto = null; }
+    if (ev.region) cambios.region = ev.region;
     estado.cambiar(cambios);
     if (ev.desbloquea) estado.desbloquear(ev.desbloquea);
     gpsDelJuego();
@@ -76,6 +77,11 @@ export async function ejecutarEvento(id, { repetir = false, forzar = false } = {
   $("txt-recordar").textContent = ev.recordar || "";
   $("txt-recordar").hidden = !ev.recordar;
   $("btn-continuar").hidden = true;
+  // Imagen del personaje mientras habla (si se cargó en este dispositivo).
+  const img = imagenes.urlDeAudio(ev.audio);
+  $("img-personaje").hidden = !img;
+  if (img) $("img-personaje").src = img;
+  $("pantalla-audio").classList.toggle("con-imagen", !!img);
   mostrar("pantalla-audio");
 
   if (ev.audio) {
@@ -144,15 +150,10 @@ export function asignarLider(region, nombre) {
 }
 
 // ---------- Cámara ----------
-export function regionFoto() {
-  const e = estado.leer();
-  return e.regionFoto || e.region;
-}
-
 function abrirLaCamara() {
   detener();
   mostrar("pantalla-camara");
-  abrirCamara(regionFoto());
+  abrirCamara(estado.leer().region); // siempre la región actual; las flechas solo valen mientras está abierta
 }
 
 // ---------- Escáner y runas ----------
@@ -269,7 +270,6 @@ function arrancarPiedra() {
   $("btn-runas").addEventListener("click", abrirRunas);
   $("btn-teclado-volver").addEventListener("click", () => mostrar("pantalla-inicio"));
   prepararCamara({
-    alCambiarRegion: (r) => estado.cambiar({ regionFoto: r }),
     alAvisar: aviso,
     alGuardar: () => {},
   });
@@ -372,6 +372,7 @@ async function registrarSW() {
 }
 
 const modoSurface = new URLSearchParams(location.search).get("modo") === "surface";
+imagenes.preparar();
 registrarSW();
 pedirAlmacenamientoFijo();
 if (modoSurface) arrancarSurface(); else arrancarPiedra();

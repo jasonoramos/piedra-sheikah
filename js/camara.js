@@ -11,12 +11,10 @@ let temporizador = false;
 let ocupado = false;         // tomando una foto o contando
 let sesion = 0;
 let region = "establo";
-let alCambiarRegionFn = null;
 let alAvisarFn = null;
 let alGuardarFn = null;
 
-export function prepararCamara({ alCambiarRegion, alAvisar, alGuardar }) {
-  alCambiarRegionFn = alCambiarRegion;
+export function prepararCamara({ alAvisar, alGuardar }) {
   alAvisarFn = alAvisar;
   alGuardarFn = alGuardar;
   $("btn-disparo").addEventListener("click", disparar);
@@ -74,7 +72,6 @@ function moverRegion(paso) {
   const j = Math.max(0, Math.min(fotos.ORDEN_FOTOS.length - 1, i + paso));
   if (j === i) return;
   region = fotos.ORDEN_FOTOS[j];
-  alCambiarRegionFn && alCambiarRegionFn(region);
   pintar();
 }
 
@@ -108,9 +105,12 @@ async function disparar() {
     c.hidden = true;
   }
   try {
-    const blob = await capturar();
-    if (mia !== sesion) return;
+    // Primero se congela el cuadro y suena el destello (al instante); la conversión a JPEG,
+    // que en el celular tarda un momento, va después.
+    const lienzo = congelar();
     destello();
+    const blob = await aJPEG(lienzo);
+    if (mia !== sesion) return;
     await fotos.guardar(region, blob);
     mostrarMiniatura(blob);
     alGuardarFn && alGuardarFn(region);
@@ -121,15 +121,19 @@ async function disparar() {
   pintar();
 }
 
-// Foto limpia del cuadro completo de la cámara (sin espejo aunque sea la frontal).
-function capturar() {
+// Copia el cuadro actual completo de la cámara (sin espejo aunque sea la frontal).
+function congelar() {
   const video = $("video-camara");
   const w = video.videoWidth, h = video.videoHeight;
-  if (!w || !h) return Promise.reject(new Error("la cámara todavía no está lista"));
+  if (!w || !h) throw new Error("la cámara todavía no está lista");
   const lienzo = document.createElement("canvas");
   lienzo.width = w;
   lienzo.height = h;
   lienzo.getContext("2d").drawImage(video, 0, 0, w, h);
+  return lienzo;
+}
+
+function aJPEG(lienzo) {
   return new Promise((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error("sin imagen"))), "image/jpeg", 0.9));
 }
 

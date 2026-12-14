@@ -42,6 +42,7 @@
   <!-- 3. Un personaje habla -->
   <section id="pantalla-audio" class="pantalla" hidden>
     <div class="personaje" id="txt-personaje"></div>
+    <img id="img-personaje" class="img-personaje" alt="" hidden>
     <div class="ondas" id="ondas"><span></span><span></span><span></span><span></span><span></span></div>
     <div class="recordar" id="txt-recordar" hidden></div>
     <button id="btn-continuar" class="boton" hidden>Continuar</button>
@@ -178,6 +179,12 @@
       <button class="boton" id="btn-exportar">Exportar fotos</button>
       <p class="nota">Descarga un ZIP con todas las fotos en orden y compendio.json a la carpeta Descargas del celular.</p>
       <button class="boton peligro" id="btn-borrar-fotos">Borrar todas las fotos</button>
+
+      <h3>Imágenes de los personajes</h3>
+      <p class="nota">Elige varias a la vez. Se reconocen por el nombre del archivo: princesa, nina_rancho, jefa_gerudo, arbol_deku, monje, ganon y narrador (opcional). Se guardan solo en este dispositivo.</p>
+      <input type="file" id="p-archivos-img" accept="image/*" multiple hidden>
+      <button class="boton" id="btn-cargar-imagenes">Cargar imágenes</button>
+      <div id="p-imagenes" class="imagenes"></div>
 
       <h3>Sensor del desierto</h3>
       <dl class="datos">

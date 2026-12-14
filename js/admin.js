@@ -4,6 +4,7 @@ import * as estado from "./estado.js";
 import { reproducir, detener } from "./audio.js";
 import { VERSION, registroSW, ejecutarEvento, pedirAlmacenamientoFijo, abrirSensor, forzarLlegada, reactivarSensor, presentarLider, asignarLider, pintarInicio } from "./app.js";
 import * as fotos from "./fotos.js";
+import * as imagenes from "./imagenes.js";
 import * as gps from "./gps.js";
 import { motorQR } from "./escaner.js";
 
@@ -18,6 +19,7 @@ export function abrirPanel() {
   pintarNiveles();
   pintarHeroes();
   pintarFotos();
+  pintarImagenes();
   revisar();
   encenderGPSPanel();
   ticSensor = setInterval(pintarSensor, 1000);
@@ -117,6 +119,18 @@ function prepararPanel() {
     pintarInicio();
     revisar();
     alert(nombres.length === 1 ? "1 nombre guardado." : nombres.length + " nombres guardados.");
+  };
+  // Imágenes de los personajes.
+  $("btn-cargar-imagenes").onclick = () => $("p-archivos-img").click();
+  $("p-archivos-img").onchange = async () => {
+    const lista = [...$("p-archivos-img").files];
+    $("p-archivos-img").value = "";
+    if (!lista.length) return;
+    const { guardadas, ignorados } = await imagenes.cargarArchivos(lista);
+    pintarImagenes();
+    const nombres = (cs) => cs.map((c) => imagenes.PERSONAJES.find((p) => p.clave === c).nombre).join(", ");
+    alert((guardadas.length ? "Cargadas: " + nombres(guardadas) + "." : "No se cargó ninguna.") +
+      (ignorados.length ? "\nNo reconocidas (revisa el nombre del archivo): " + ignorados.join(", ") : ""));
   };
   // Fotos.
   $("btn-exportar").onclick = exportar;
@@ -272,6 +286,32 @@ function pintarHeroes() {
 }
 
 const escapar = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- Imágenes de los personajes ----------
+function pintarImagenes() {
+  const caja = $("p-imagenes");
+  caja.innerHTML = "";
+  for (const p of imagenes.PERSONAJES) {
+    const url = imagenes.urlDe(p.clave);
+    const fila = document.createElement("div");
+    fila.className = "fila-imagen";
+    fila.innerHTML = (url ? `<img src="${url}" alt="">` : `<span class="sin-imagen">—</span>`) +
+      `<span class="texto-imagen"><b>${p.nombre}</b><br><small>${p.clave} · ${p.donde}</small></span>` +
+      `<span class="${url ? "ok" : "mal"}">${url ? "✓" : "Falta"}</span>`;
+    if (url) {
+      const quitar = document.createElement("button");
+      quitar.textContent = "✕";
+      quitar.setAttribute("aria-label", "Quitar imagen");
+      quitar.onclick = async () => {
+        if (!confirm("¿Quitar la imagen de " + p.nombre + " de este dispositivo?")) return;
+        await imagenes.quitar(p.clave);
+        pintarImagenes();
+      };
+      fila.appendChild(quitar);
+    }
+    caja.appendChild(fila);
+  }
+}
 
 // ---------- Fotos ----------
 let urlsFotos = [];
