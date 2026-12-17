@@ -10,10 +10,9 @@ export const PERSONAJES = [
   { clave: "monje", nombre: "El Monje", donde: "Celular · 14, 15" },
   { clave: "ganon", nombre: "Ganon", donde: "Celular · 06, 07" },
   { clave: "princesa", nombre: "Princesa", donde: "Surface · 01 · Celular · 08, 09" },
-  { clave: "narrador", nombre: "Narrador (opcional)", donde: "Surface · 10, 11" },
 ];
 
-// Qué imagen acompaña a cada audio.
+// Qué imagen acompaña a cada audio. El narrador (10, 11) no lleva imagen: tiene su escena animada (escena.js).
 export const IMAGEN_DE_AUDIO = {
   "04_nina_rancho.mp3": "nina_rancho", "12_nina_corral.mp3": "nina_rancho",
   "05_jefa_gerudo.mp3": "jefa_gerudo",
@@ -21,7 +20,6 @@ export const IMAGEN_DE_AUDIO = {
   "14_monje_despierta.mp3": "monje", "15_monje_despedida.mp3": "monje",
   "06_ganon_risa.mp3": "ganon", "07_ganon_huye.mp3": "ganon",
   "01_princesa_inicio.mp3": "princesa", "08_princesa_final.mp3": "princesa", "09_ahora_heroes.mp3": "princesa",
-  "10_narrador_inicio.mp3": "narrador", "11_narrador_codigo.mp3": "narrador",
 };
 
 const LADO_MAXIMO = 1600; // px: se reducen al cargarlas para que pesen poco

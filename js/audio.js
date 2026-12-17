@@ -1,7 +1,9 @@
 // Reproductor de audios. Cada MP3 se lee de la caché del celular y se reproduce desde un "blob",
 // así funciona igual con o sin internet y sin depender de cómo el navegador pide trozos del archivo.
 
-const reproductor = new Audio();
+export const reproductor = new Audio();
+let archivoActual = null;        // archivo cargado en el reproductor (lo usa escena.js)
+export const enCurso = () => archivoActual;
 reproductor.preload = "auto";
 const blobs = new Map();         // archivo → URL del blob ya cargado
 let terminar = null;             // resuelve la promesa del audio en curso
@@ -26,6 +28,7 @@ export async function reproducir(archivo) {
   const url = await urlDe(archivo);
   reproductor.src = url;
   reproductor.currentTime = 0;
+  archivoActual = archivo;
   const fin = new Promise((ok) => { terminar = ok; });
   try {
     await reproductor.play();

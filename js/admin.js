@@ -7,6 +7,7 @@ import * as fotos from "./fotos.js";
 import * as imagenes from "./imagenes.js";
 import * as gps from "./gps.js";
 import { motorQR } from "./escaner.js";
+import * as escena from "./escena.js";
 
 const $ = (id) => document.getElementById(id);
 let listo = false;
@@ -120,6 +121,13 @@ function prepararPanel() {
     pintarInicio();
     revisar();
     alert(nombres.length === 1 ? "1 nombre guardado." : nombres.length + " nombres guardados.");
+  };
+  // Surface: número de lucecitas de los héroes en la escena del 10.
+  $("btn-guardar-num-heroes").onclick = () => {
+    const n = parseInt($("p-num-heroes").value, 10);
+    escena.guardarNumeroHeroes(n > 0 ? n : 0);
+    pintarHeroes();
+    alert("La leyenda mostrará " + escena.numeroHeroes() + " lucecitas.");
   };
   // Imágenes de los personajes.
   $("btn-cargar-imagenes").onclick = () => $("p-archivos-img").click();
@@ -283,6 +291,7 @@ function pintarAvance(e) {
 function pintarHeroes() {
   const e = estado.leer();
   $("p-heroes").value = e.heroes.join("\n");
+  $("p-num-heroes").value = escena.numeroHeroesGuardado() || "";
   const caja = $("p-lideres");
   caja.innerHTML = "";
   for (const region of REGIONES_CON_LIDER) {

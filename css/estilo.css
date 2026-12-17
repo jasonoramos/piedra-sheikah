@@ -441,3 +441,21 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 body.modo-surface .solo-piedra { display: none; }
 body.modo-surface .img-personaje { max-width: 70vw; max-height: 64vh; }
 body.modo-surface .personaje { font-size: 2.2rem; }
+
+/* ---------- Escena animada del narrador (js/escena.js) ---------- */
+.escena { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.escena[hidden] { display: none; }
+.escena-defs { position: absolute; }
+.escena-lienzo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.escena .pieza { position: absolute; left: 0; top: 0; will-change: transform, opacity; }
+.escena .redondo { border-radius: 50%; }
+.escena .pieza > svg { display: block; overflow: visible; }
+.escena .runa-escena svg { width: 100%; height: 100%; display: block; }
+.escena .anillo-oro { border: 4px solid rgba(255, 220, 130, 0.9); box-shadow: 0 0 40px rgba(255, 214, 110, 0.5), inset 0 0 40px rgba(255, 214, 110, 0.35); }
+.escena .anillo-cian { border: 3px solid rgba(70, 225, 240, 0.9); box-shadow: 0 0 50px rgba(70, 225, 240, 0.5), inset 0 0 50px rgba(70, 225, 240, 0.35); }
+.escena .ojo-escena { border: 3px solid var(--cian); display: grid; place-items: center; box-shadow: 0 0 30px var(--cian-tenue), inset 0 0 20px var(--cian-tenue); }
+#pantalla-audio.con-escena .personaje, #pantalla-audio.con-escena .img-personaje { display: none; }
+#pantalla-audio.con-escena .ondas { position: absolute; left: 50%; bottom: max(28px, 4vh); transform: translateX(-50%); z-index: 1; }
+body:not(.modo-surface) .solo-surface { display: none; }
+.panel .numero { width: 6em; padding: 8px 10px; border-radius: 8px; background: var(--piedra); color: var(--texto); border: 1px solid var(--cian-tenue); font: inherit; margin-right: 8px; }
+.medidor-fps { position: fixed; left: 8px; bottom: 8px; z-index: 50; font: 13px system-ui, sans-serif; color: #9fe; background: rgba(0,0,0,0.5); padding: 4px 8px; border-radius: 6px; }

@@ -12,6 +12,7 @@ import { prepararCamara, abrirCamara, cerrarCamara } from "./camara.js";
 import * as fotos from "./fotos.js";
 import * as imagenes from "./imagenes.js";
 import { prepararCompendio, abrirCompendio, cerrarCompendio } from "./compendio.js";
+import * as escena from "./escena.js";
 
 const $ = (id) => document.getElementById(id);
 const PANTALLAS = ["pantalla-dormida", "pantalla-inicio", "pantalla-audio", "pantalla-escaner", "pantalla-teclado", "pantalla-sensor", "pantalla-lider", "pantalla-camara", "pantalla-compendio", "pantalla-surface"];
@@ -117,11 +118,14 @@ async function hablar({ personaje, audio, recordar }) {
   $("txt-recordar").textContent = recordar || "";
   $("txt-recordar").hidden = !recordar;
   $("btn-continuar").hidden = true;
-  // Imagen del personaje mientras habla (si se cargó en este dispositivo).
-  const img = imagenes.urlDeAudio(audio);
+  // El narrador (10, 11) tiene su escena animada; los demás, su imagen si se cargó en este dispositivo.
+  const conEscena = escena.iniciar(audio);
+  if (!conEscena) escena.ocultar();
+  const img = conEscena ? null : imagenes.urlDeAudio(audio);
   $("img-personaje").hidden = !img;
   if (img) $("img-personaje").src = img;
   $("pantalla-audio").classList.toggle("con-imagen", !!img);
+  $("pantalla-audio").classList.toggle("con-escena", conEscena);
   mostrar("pantalla-audio");
 
   if (audio) {
@@ -133,6 +137,7 @@ async function hablar({ personaje, audio, recordar }) {
     }
     $("ondas").classList.remove("hablando");
   }
+  if (conEscena) escena.soltar(); // se queda el último cuadro
 }
 
 // ---------- Compendio ----------
@@ -376,6 +381,38 @@ function arrancarSurface() {
   });
   presionLarga($("zona-secreta"), 3000, () => abrirPanel());
   pintarSurface("inicio");
+  // Para revisar: ?fps muestra los cuadros por segundo; ?vista=10|11&t=s deja la escena quieta en ese segundo.
+  const q = new URLSearchParams(location.search);
+  if (q.has("fps")) medirFPS();
+  if (q.has("vista")) {
+    const audio = q.get("vista") === "11" ? "11_narrador_codigo.mp3" : "10_narrador_inicio.mp3";
+    $("pantalla-audio").classList.add("con-escena");
+    $("ondas").classList.add("hablando");
+    mostrar("pantalla-audio");
+    escena.vista(audio, parseFloat(q.get("t")) || 0);
+    self.escenaVista = (t) => escena.vista(audio, t);
+  }
+}
+
+function medirFPS() {
+  const caja = document.createElement("div");
+  caja.className = "medidor-fps";
+  document.body.appendChild(caja);
+  let cuadros = 0, t0 = performance.now(), peor = 0, antes = t0;
+  self.registroFPS = [];
+  const paso = (t) => {
+    cuadros++;
+    peor = Math.max(peor, t - antes);
+    antes = t;
+    if (t - t0 >= 1000) {
+      const fps = Math.round((cuadros * 1000) / (t - t0));
+      self.registroFPS.push({ fps, peor: Math.round(peor) });
+      caja.textContent = fps + " fps · peor cuadro " + Math.round(peor) + " ms";
+      cuadros = 0; t0 = t; peor = 0;
+    }
+    requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
 }
 
 // ---------- Utilidades ----------
